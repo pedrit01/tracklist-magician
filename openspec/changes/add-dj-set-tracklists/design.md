@@ -89,7 +89,7 @@ class Engine(Protocol):
 
 `pacing.py` envuelve cualquier motor: intervalo mínimo entre peticiones (Shazam 13 s y AudD 0,2 s, configurable) y peticiones de una en una. Si el motor pide parar, espera 5, 10, 20 y 40 s con variación aleatoria, o lo que indique `Retry-After`, hasta 5 intentos; si pide más de 5 minutos, el análisis falla y se puede reintentar. Un fallo de red se repite solo dos veces, tras 2 y 4 s, para no tardar media hora en descubrir que el motor está caído.
 
-El intervalo de Shazam se midió en la fase 4: con 1,5 s y con 4 s rechaza la cuarta petición, sin `Retry-After`, y los usuarios de ShazamIO hablan de unas 5 por minuto (PR 82 de ese proyecto). No se cambia de identidad ni de dirección para esquivarlo. ShazamIO repite por su cuenta hasta 20 veces, también ante un 429, así que se sustituye su cliente HTTP por uno propio que hace un solo intento.
+El intervalo de Shazam se midió en la fase 4: con 1,5 s y con 4 s rechaza la cuarta petición, sin `Retry-After`, y los usuarios de ShazamIO hablan de unas 5 por minuto (PR 82 de ese proyecto). Con 13 s, en 15 minutos de una sesión real rechazó 17 veces en 34 fragmentos, pero las esperas lo absorbieron sin perder ninguno, a unos 19 s reales por fragmento. Con 20 s, en una prueba corta de 5 fragmentos, siguió rechazando (2 veces) y salió a unos 24 s por fragmento, así que se queda en 13. No se cambia de identidad ni de dirección para esquivarlo. ShazamIO repite por su cuenta hasta 20 veces, también ante un 429, así que se sustituye su cliente HTTP por uno propio que hace un solo intento.
 
 ### 6. Guardar cada fragmento respondido
 
@@ -190,7 +190,7 @@ Los motores y el descargador se inyectan en `create_app(...)`. Los tests usan un
 - [Descargar audio puede ir contra las condiciones de las plataformas] → Uso personal, audio temporal, sin cookies ni acceso a contenido restringido. El README lo explica.
 - [Sesiones con la velocidad cambiada, mashups y temas inéditos quedan sin identificar] → Los tramos se muestran y se pueden completar a mano. No se promete ningún porcentaje de acierto.
 - [El motor se equivoca con seguridad] → Se descartan detecciones aisladas y una sola detección queda como dudosa.
-- [Una sesión larga tarda] → Con 13 s entre peticiones, la pasada principal de una sesión de 2 horas dura unos 26 minutos con precisión rápida, 52 con la normal y 104 con la exhaustiva, más la segunda pasada. El análisis va en segundo plano y conserva lo ya reconocido.
+- [Una sesión larga tarda] → A los 19 s por fragmento medidos con Shazam, contando las esperas, la pasada principal de una sesión de 2 horas dura unos 40 minutos con precisión rápida, 75 con la normal y 150 con la exhaustiva, más la segunda pasada. El análisis va en segundo plano y conserva lo ya reconocido.
 - [Corte exacto entre canciones] → El minuto tiene la precisión del intervalo elegido y se puede corregir.
 
 ## Migration Plan

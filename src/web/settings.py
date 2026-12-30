@@ -27,14 +27,24 @@ class Settings(BaseSettings):
     allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ("localhost", "127.0.0.1")
     max_duration_hours: float = Field(default=6, gt=0)
 
-    # Segundos entre peticiones a cada motor
-    shazam_min_interval: float = Field(default=1.5, ge=0)
+    # Segundos entre peticiones a cada motor. Con 13, Shazam aún rechaza algunas, pero
+    # separarlas más hace el análisis más lento (medido: design.md, apartado 5)
+    shazam_min_interval: float = Field(default=13, ge=0)
     audd_min_interval: float = Field(default=0.2, ge=0)
 
     # Sin clave, AudD no está disponible
     audd_api_token: Optional[SecretStr] = None
     audd_price_per_1000: float = Field(default=5, ge=0)   # dólares
     audd_max_requests: int = Field(default=1000, ge=1)    # por análisis
+
+    @property
+    def database_path(self) -> Path:
+        return self.data_dir / "tracklist-magician.sqlite3"
+
+    @property
+    def temp_dir(self) -> Path:
+        """Audio descargado. Se vacía en cada arranque."""
+        return self.data_dir / "tmp"
 
     @field_validator("allowed_hosts", mode="before")
     @classmethod

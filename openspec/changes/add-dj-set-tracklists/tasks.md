@@ -27,19 +27,19 @@ Todos los comandos se ejecutan en Docker. `dev` es la imagen de `docker/dev.Dock
 
 ## 4. Motores
 
-- [ ] 4.1 Definir `engines/base.py` (interfaz, `Match` y excepciones) y el motor con guion para los tests; verificar con un test de contrato que comparten todos los motores
-- [ ] 4.2 Implementar `engines/pacing.py`; verificar con un reloj falso el intervalo mínimo, la espera creciente, `Retry-After` y el límite de 5 intentos
-- [ ] 4.3 Implementar `engines/shazam.py`; verificar con respuestas grabadas los casos reconocido, no reconocido, exceso de peticiones y caída, y con una prueba `live`
+- [x] 4.1 Definir `engines/base.py` (interfaz, `Match` y excepciones) y el motor con guion para los tests; verificar con un test de contrato que comparten todos los motores
+- [x] 4.2 Implementar `engines/pacing.py`; verificar con un reloj falso el intervalo mínimo, la espera creciente, `Retry-After` y el límite de 5 intentos
+- [x] 4.3 Implementar `engines/shazam.py`; verificar con respuestas grabadas los casos reconocido, no reconocido, exceso de peticiones y caída, y con una prueba `live`
 - [ ] 4.4 Implementar `engines/audd.py`; verificar con respuestas grabadas los mismos casos más la clave no válida, y que la clave no aparece en excepciones ni registros
 
 ## 5. Datos y análisis
 
-- [ ] 5.1 Implementar `web/store.py` con el esquema y las migraciones numeradas; verificar que una base vacía y una de la versión anterior llegan al mismo esquema
-- [ ] 5.2 Implementar el proceso completo de un análisis en `web/jobs.py` (descargar, cortar, reconocer, segunda pasada, unir y guardar cada fragmento); verificar de principio a fin con motor y descargador falsos
-- [ ] 5.3 Implementar la cola, la cancelación y la limpieza del audio; verificar los escenarios de cola y cancelación, y que `/data/tmp` queda vacío al terminar, fallar y cancelar
-- [ ] 5.4 Implementar reintento y reanálisis; verificar que solo se piden los fragmentos que faltan, que un reanálisis fallido conserva el tracklist y que las correcciones exigen confirmación
-- [ ] 5.5 Implementar la recuperación al arrancar; verificar con una base que tiene un análisis en curso y dos en cola
-- [ ] 5.6 Implementar el umbral del 10 % de errores y el fallo inmediato por clave no válida; verificar los escenarios de fallo de `track-recognition`
+- [x] 5.1 Implementar `web/store.py` con el esquema y las migraciones numeradas; verificar que una base vacía y una de la versión anterior llegan al mismo esquema
+- [x] 5.2 Implementar el proceso completo de un análisis en `web/jobs.py` (descargar, cortar, reconocer, segunda pasada, unir y guardar cada fragmento); verificar de principio a fin con motor y descargador falsos
+- [x] 5.3 Implementar la cola, la cancelación y la limpieza del audio; verificar los escenarios de cola y cancelación, y que `/data/tmp` queda vacío al terminar, fallar y cancelar
+- [x] 5.4 Implementar reintento y reanálisis; verificar que solo se piden los fragmentos que faltan, que un reanálisis fallido conserva el tracklist y que las correcciones exigen confirmación
+- [x] 5.5 Implementar la recuperación al arrancar; verificar con una base que tiene un análisis en curso y dos en cola
+- [x] 5.6 Implementar el umbral del 10 % de errores y el fallo inmediato por clave no válida; verificar los escenarios de fallo de `track-recognition`
 
 ## 6. API
 
