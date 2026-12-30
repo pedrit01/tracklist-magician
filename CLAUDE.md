@@ -33,6 +33,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Branches:** create working branches from `develop` (`git checkout -b feat/<name> develop`) and open pull requests against `develop`, not `main`.
 - **Plan behaviour changes with OpenSpec.** Propose them under `openspec/changes/` before implementing. Current specs live in `openspec/specs/` and finished changes go to `openspec/changes/archive/`. Artifacts are written in Spanish, keeping the structural headings and SHALL/MUST keywords in English (see `openspec/config.yaml`).
 
-## Project status
+## Project
 
-The repository has no code yet: no stack, commands or architecture have been decided. When they are, replace this section with the project description, the Docker commands (build, run, all tests, a single test) and the architecture.
+Tracklist Magician is a single-user web app that runs in Docker. It takes the link of a DJ set (YouTube, SoundCloud or Mixcloud), recognizes its tracks with an interchangeable engine (Shazam by default, AudD optional) and exports the tracklist in the format that the sibling project fake-music-hunter imports.
+
+It is being built from the OpenSpec change `openspec/changes/add-dj-set-tracklists/`: `specs/` says what it must do, `design.md` how, and `tasks.md` what is done. Read them before implementing. `replica/recon.md` has what is known about TrackId.net, the reference app; never copy its brand, texts or design.
+
+## Commands
+
+The dev image holds the dependencies and the repo is mounted at `/app`, so rebuild only when `requirements*.txt` change.
+
+```bash
+docker build -f docker/dev.Dockerfile -t tlm-dev .
+
+docker run --rm -v "$PWD":/app tlm-dev pytest
+docker run --rm -v "$PWD":/app tlm-dev pytest tests/web/test_app.py::test_health
+docker run --rm -v "$PWD":/app tlm-dev pytest -m live     # real services over the internet, excluded by default
+
+# API at http://localhost:8001 (OpenAPI at /docs)
+docker run --rm -p 127.0.0.1:8001:8001 -v "$PWD":/app tlm-dev python -m src.web
+```
+
+There is no linter or formatter configured.
+
+## Architecture
+
+- `src/core/` is pure logic (sampling, merging, titles, export). It must not import other project packages, the network, FastAPI or SQLite; `tests/core/test_isolation.py` enforces it.
+- `src/engines/` holds the recognition engines behind one interface, and `src/sources/` validates links and gets the audio.
+- `src/web/` is the FastAPI service. `create_app(settings)` builds the app and `python -m src.web` starts it with a single process, because running jobs live in memory.
+- Settings are `TLM_*` environment variables (`web/settings.py`). Error messages name the variable but never its value, so the AudD token can't reach the logs.
+- Every API error is `{"code", "message"}` with the message in Spanish. Raise `ApiError` for expected ones (`web/errors.py`).

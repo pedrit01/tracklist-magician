@@ -4,11 +4,11 @@ Todos los comandos se ejecutan en Docker. `dev` es la imagen de `docker/dev.Dock
 
 ## 1. Base del proyecto
 
-- [ ] 1.1 Crear `docker/dev.Dockerfile` (Python 3.13, ffmpeg) y los `requirements*.txt` con versiones fijadas, incluido `yt-dlp[default,deno]`; verificar que la imagen se construye y que `deno --version`, `ffmpeg -version` y `python -c "import shazamio, yt_dlp"` funcionan dentro
-- [ ] 1.2 Crear la estructura de `src/` y `tests/`, `pytest.ini` con la marca `live` excluida por defecto y un test que comprueba que `src/core` no importa otros paquetes del proyecto; verificar que `pytest` pasa en `dev`
-- [ ] 1.3 Implementar `web/settings.py` con las variables `TLM_*`; verificar con tests los valores por defecto y que uno no válido nombra su variable
-- [ ] 1.4 Crear `create_app()` con `/api/health` y el formato común de errores; verificar con un test y con `curl` contra el contenedor
-- [ ] 1.5 Sustituir "Project status" en `CLAUDE.md` por la descripción, los comandos de Docker (build, ejecución, todos los tests y uno solo) y la arquitectura; verificar que cada comando funciona tal como está escrito
+- [x] 1.1 Crear `docker/dev.Dockerfile` (Python 3.13, ffmpeg) y los `requirements*.txt` con versiones fijadas, incluido `yt-dlp[default,deno]`; verificar que la imagen se construye y que `deno --version`, `ffmpeg -version` y `python -c "import shazamio, yt_dlp"` funcionan dentro
+- [x] 1.2 Crear la estructura de `src/` y `tests/`, `pytest.ini` con la marca `live` excluida por defecto y un test que comprueba que `src/core` no importa otros paquetes del proyecto; verificar que `pytest` pasa en `dev`
+- [x] 1.3 Implementar `web/settings.py` con las variables `TLM_*`; verificar con tests los valores por defecto y que uno no válido nombra su variable
+- [x] 1.4 Crear `create_app()` con `/api/health` y el formato común de errores; verificar con un test y con `curl` contra el contenedor
+- [x] 1.5 Sustituir "Project status" en `CLAUDE.md` por la descripción, los comandos de Docker (build, ejecución, todos los tests y uno solo) y la arquitectura; verificar que cada comando funciona tal como está escrito
 
 ## 2. Núcleo sin red
 
