@@ -12,10 +12,10 @@ Todos los comandos se ejecutan en Docker. `dev` es la imagen de `docker/dev.Dock
 
 ## 2. Núcleo sin red
 
-- [ ] 2.1 Implementar `core/titles.py` (normalizar y separar la versión); verificar con tests los escenarios de versión de `tracklists` y los de tildes de `set-archive`
-- [ ] 2.2 Implementar `core/sampling.py` (pasada principal, último fragmento, segunda pasada y máximo de peticiones); verificar con tests los escenarios de muestreo, segunda pasada y estimación de `track-recognition`
-- [ ] 2.3 Implementar `core/merging.py`; verificar con un test por escenario de unión, detecciones aisladas, confianza y tramos sin identificar
-- [ ] 2.4 Comprobar con datos generados que las entradas salen ordenadas, no se solapan y no superan la duración; verificar que el test pasa con al menos 500 secuencias aleatorias de semilla fija
+- [x] 2.1 Implementar `core/titles.py` (normalizar y separar la versión); verificar con tests los escenarios de versión de `tracklists` y los de tildes de `set-archive`
+- [x] 2.2 Implementar `core/sampling.py` (pasada principal, último fragmento, segunda pasada y máximo de peticiones); verificar con tests los escenarios de muestreo, segunda pasada y estimación de `track-recognition`
+- [x] 2.3 Implementar `core/merging.py`; verificar con un test por escenario de unión, detecciones aisladas, confianza y tramos sin identificar
+- [x] 2.4 Comprobar con datos generados que las entradas salen ordenadas, no se solapan y no superan la duración; verificar que el test pasa con al menos 500 secuencias aleatorias de semilla fija
 
 ## 3. Sesiones y descarga
 

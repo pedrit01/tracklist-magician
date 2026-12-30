@@ -1,0 +1,165 @@
+import random
+
+import pytest
+
+from src.core.merging import GAP_SECONDS, build_entries
+from src.core.models import Clip, Confidence, EntryKind, Match
+from src.core.sampling import CLIP_SECONDS, INTERVAL_SECONDS, Precision, first_pass
+
+NOTHING = "-"
+
+
+def clips(sequence, interval=30, start=0):
+    """Un fragmento por letra: "AA-B" son dos de A, uno sin reconocer y uno de B."""
+    return [Clip(start + index * interval, None if name == NOTHING else Match(f"Artista {name}", name, track_id=name))
+            for index, name in enumerate(sequence)]
+
+
+def build(sequence, interval=30):
+    return build_entries(clips(sequence, interval), len(sequence) * interval)
+
+
+def summary(entries):
+    """Letras de las canciones, con "-" en los tramos sin identificar."""
+    return "".join(entry.title or NOTHING for entry in entries)
+
+
+# --- Unir ----------------------------------------------------------------------
+
+def test_long_track_is_one_entry():
+    [entry] = build("AAAAAAAA")
+    assert (entry.title, entry.detections) == ("A", 8)
+
+
+def test_missed_clip_in_the_middle():
+    [entry] = build("AA-A")
+    assert entry.detections == 3
+
+
+def test_track_played_twice():
+    entries = build("AABBCCAA")
+    assert summary(entries) == "ABCA"
+    assert [entry.detections for entry in entries] == [2, 2, 2, 2]
+
+
+def test_same_track_on_both_sides_of_a_gap():
+    assert summary(build("AA------AA")) == "A-A"
+
+
+def test_versions_are_different_tracks():
+    entries = build_entries([Clip(0, Match("Bossma 7", "Heroes")),
+                             Clip(30, Match("Bossma 7", "Heroes (DJ Juanma Remix)"))], 60)
+    assert [(entry.title, entry.version) for entry in entries] == [("Heroes", ""), ("Heroes", "DJ Juanma Remix")]
+
+
+def test_without_id_the_text_decides():
+    [entry] = build_entries([Clip(0, Match("Bossma 7", "Canción")), Clip(30, Match("BOSSMA 7", "cancion"))], 60)
+    assert entry.detections == 2
+
+
+def test_with_id_the_id_decides():
+    [entry] = build_entries([Clip(0, Match("Bossma 7", "Heroes", track_id="1")),
+                             Clip(30, Match("Bossma Seven", "Heroes", track_id="1"))], 60)
+    assert entry.detections == 2
+
+
+def test_clips_can_arrive_in_any_order():
+    ordered = clips("AA-BBC")
+    assert build_entries(reversed(ordered), 180) == build_entries(ordered, 180)
+
+
+# --- Descartar --------------------------------------------------------------------
+
+@pytest.mark.parametrize("interval", INTERVAL_SECONDS.values())
+def test_isolated_detection_is_dropped(interval):
+    [entry] = build("AABAA", interval)
+    assert (entry.title, entry.detections) == ("A", 4)
+
+
+def test_single_detection_between_different_tracks_is_kept():
+    entries = build("AABCC")
+    assert summary(entries) == "ABC"
+    assert entries[1].confidence is Confidence.DOUBTFUL
+
+
+def test_two_detections_are_not_isolated():
+    assert summary(build("AABBAA")) == "ABA"
+
+
+def test_detection_separated_by_gaps_is_kept():
+    assert summary(build("AA-----B-----AA")) == "A-B-A"
+
+
+# --- Minuto y confianza ---------------------------------------------------------------
+
+def test_position_is_the_first_clip_that_recognized_it():
+    entries = build_entries(clips("AAA", start=270), 360)
+    track = entries[-1]
+    assert (track.position, track.end) == (270, 342)
+    assert track.confidence is Confidence.SURE
+
+
+@pytest.mark.parametrize("sequence, confidence", [("A", Confidence.DOUBTFUL), ("AA", Confidence.SURE)])
+def test_confidence_depends_on_the_detections(sequence, confidence):
+    [entry] = build(sequence)
+    assert entry.confidence is confidence
+
+
+# --- Tramos sin identificar ------------------------------------------------------------
+
+def test_gap_between_tracks():
+    # A acaba en 20:12 y B empieza en 24:00
+    entries = build_entries([Clip(1170, Match("A", "A")), Clip(1200, Match("A", "A")),
+                             Clip(1440, Match("B", "B"))], 1452)
+    gap = entries[2]
+    assert (gap.kind, gap.position, gap.end) == (EntryKind.UNIDENTIFIED, 1212, 1440)
+
+
+@pytest.mark.parametrize("seconds, shown", [(48, False), (89, False), (90, True)])
+def test_gap_length(seconds, shown):
+    second = CLIP_SECONDS + seconds
+    entries = build_entries([Clip(0, Match("A", "A")), Clip(second, Match("B", "B"))], second + CLIP_SECONDS)
+    assert summary(entries) == ("A-B" if shown else "AB")
+
+
+def test_gaps_at_the_beginning_and_the_end():
+    entries = build("----AA-----")
+    assert summary(entries) == "-A-"
+    assert (entries[0].position, entries[0].end) == (0, 120)
+    assert (entries[2].position, entries[2].end) == (162, 330)
+
+
+@pytest.mark.parametrize("sequence", ["----------", "-", ""])
+def test_nothing_recognized(sequence):
+    [entry] = build_entries(clips(sequence), 45)
+    assert (entry.kind, entry.position, entry.end) == (EntryKind.UNIDENTIFIED, 0, 45)
+
+
+# --- Propiedades que se cumplen siempre ----------------------------------------------------
+
+@pytest.mark.parametrize("seed", range(600))
+def test_entries_are_ordered_and_cover_the_set(seed):
+    generator = random.Random(seed)
+    duration = generator.uniform(CLIP_SECONDS, 4000)
+    positions = first_pass(duration, generator.choice(list(Precision)))
+    names = generator.choice(["A-", "AB-", "ABCD-", "AB------", "ABCDEFGH"])
+    sample = [Clip(position, None if name == NOTHING else Match(name, name))
+              for position in positions for name in [generator.choice(names)]]
+
+    entries = build_entries(sample, duration)
+
+    assert entries
+    assert entries[0].position >= 0
+    assert entries[-1].end <= duration
+    for entry in entries:
+        assert entry.position < entry.end
+    for before, after in zip(entries, entries[1:]):
+        assert before.end <= after.position
+        assert after.position - before.end < GAP_SECONDS
+        # Dos entradas seguidas nunca son la misma canción ni dos tramos
+        assert before.title != after.title
+    # Ninguna canción aparece donde no se detectó
+    detected = {(clip.position, clip.match.title) for clip in sample if clip.match}
+    tracks = [entry for entry in entries if entry.kind is EntryKind.TRACK]
+    assert {(track.position, track.title) for track in tracks} <= detected
+    assert sum(track.detections for track in tracks) <= len(detected)
