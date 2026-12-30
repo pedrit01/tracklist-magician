@@ -43,6 +43,12 @@ class _Group:
     detections: int = 1
 
 
+def is_same_song(match: Match, other: Match) -> bool:
+    """Si dos respuestas del motor nombran la misma canción."""
+    first, second = (_detection(Clip(0, item)) for item in (match, other))
+    return first.is_same_song(second)
+
+
 def build_entries(clips: Iterable[Clip], duration: float) -> list[TracklistEntry]:
     """Canciones y tramos sin identificar, por orden de minuto y sin solaparse."""
     end_of_set = floor(duration)
@@ -66,8 +72,11 @@ def build_entries(clips: Iterable[Clip], duration: float) -> list[TracklistEntry
 
 def _detections(clips: Iterable[Clip]) -> list[_Detection]:
     recognized = [clip for clip in clips if clip.match]
-    return [_Detection(clip.position, clip.match, _key(clip.match), artist_names(clip.match.artist))
-            for clip in sorted(recognized, key=lambda clip: clip.position)]
+    return [_detection(clip) for clip in sorted(recognized, key=lambda clip: clip.position)]
+
+
+def _detection(clip: Clip) -> _Detection:
+    return _Detection(clip.position, clip.match, _key(clip.match), artist_names(clip.match.artist))
 
 
 def _key(match: Match) -> tuple[str, str, str]:

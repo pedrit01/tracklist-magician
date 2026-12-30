@@ -55,6 +55,8 @@ class FakeEngine:
 
     def __init__(self, answer: Callable[[int], Optional[Match]] = lambda index: song("A")):
         self.answer = answer
+        # A un motor de pago se le hace una sola petición por fragmento: así se pueden contar
+        self.is_paid = True
         self.requests = 0
         # Detiene el motor al llegar a esta petición, hasta que se abra `gate`
         self.pause_at: Optional[int] = None

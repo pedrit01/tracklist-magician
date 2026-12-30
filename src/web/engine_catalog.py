@@ -5,7 +5,7 @@ Motores que se ofrecen al usuario, y lo que cuesta un análisis con cada uno.
 from dataclasses import dataclass
 from typing import Collection, Optional
 
-from src.core.sampling import Precision, first_pass, max_requests
+from src.core.sampling import SPEEDS, Precision, first_pass, max_requests
 from src.web.errors import ApiError
 from src.web.settings import Settings
 
@@ -36,7 +36,7 @@ class Estimate:
     engine: str
     precision: Precision
     requests: int            # pasada principal
-    max_requests: int        # contando la segunda
+    max_requests: int        # contando la segunda y las demás velocidades
     cost: Optional[float]
     max_cost: Optional[float]
     over_limit: bool
@@ -84,7 +84,8 @@ def _audd_problem(settings: Settings, running: Collection[str]) -> Optional[str]
 
 
 def _estimate(offer: EngineOffer, precision: Precision, duration: float) -> Estimate:
-    requests, maximum = len(first_pass(duration, precision)), max_requests(duration, precision)
+    requests = len(first_pass(duration, precision))
+    maximum = max_requests(duration, precision, speeds=1 if offer.is_paid else len(SPEEDS))
 
     def cost(count: int) -> Optional[float]:
         return round(count * offer.price_per_1000 / 1000, 4) if offer.is_paid else None

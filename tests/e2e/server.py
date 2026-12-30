@@ -41,6 +41,8 @@ SONGS = [
 
 
 class ScriptedEngine:
+    is_paid = True      # una petición por fragmento: el guion las cuenta
+
     def __init__(self):
         self.mode = "fast"
         self.requests = 0
@@ -85,7 +87,7 @@ def _add(store, external_id: str, matches: list[Match | None], **changes) -> Non
     store.complete_job(job.id, build_entries([Clip(60 * index, match) for index, match in enumerate(matches)], duration))
 
 
-async def write_fake_clip(audio: Path, position: int, target: Path) -> None:
+async def write_fake_clip(audio: Path, position: int, target: Path, speed: float) -> None:
     target.write_bytes(b"clip")
 
 

@@ -12,9 +12,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import AsyncIterator, Callable, Iterable, Mapping, Optional, Protocol
 
-from src.core.merging import build_entries
+from src.core.merging import build_entries, is_same_song
 from src.core.models import Clip, EntryKind, Match, TracklistEntry
-from src.core.sampling import Precision, first_pass, second_pass
+from src.core.sampling import ORIGINAL_SPEED, Precision, first_pass, second_pass, speeds_from
+from src.core.titles import is_dj_set
 from src.engines.base import EngineAuthError, EngineRateLimited, EngineUnavailable
 from src.engines.pacing import WaitListener
 from src.sources.audio import check_complete, extract_clip, read_duration
@@ -36,6 +37,8 @@ class AudioSource(Protocol):
 
 
 class Recognizer(Protocol):
+    is_paid: bool
+
     async def recognize(self, clip: Path, on_wait: Optional[WaitListener] = None) -> Optional[Match]: ...
 
 
@@ -50,10 +53,21 @@ class AnalysisError(Exception):
 
 @dataclass
 class _Tally:
-    """Respuestas y fallos del motor en este intento, sumando las dos pasadas."""
+    """Lo ocurrido con el motor en este intento, sumando las dos pasadas."""
 
-    answered: int = 0
+    answered: int = 0          # fragmentos
     failed: int = 0
+    requests: int = 0
+    # Por la que empieza cada fragmento: un DJ suele acelerar igual los temas seguidos
+    speed: float = ORIGINAL_SPEED
+    last_match: Optional[Match] = None
+
+    def recognized(self, match: Match, speed: float) -> None:
+        # Un acierto suelto no basta para cambiar de velocidad: ralentizar también da
+        # canciones equivocadas, y empezar por una velocidad que no toca, más aún
+        if self.last_match and is_same_song(match, self.last_match):
+            self.speed = speed
+        self.last_match = match
 
     def is_hopeless(self, total: int) -> bool:
         never_answered = self.answered == 0 and self.failed >= FAILURES_WITHOUT_ANSWER
@@ -67,6 +81,7 @@ class LiveProgress:
     download_percent: int = 0
     tracks_found: int = 0
     waiting: bool = False      # el motor ha pedido ir más despacio
+    requests_per_clip: float = 1
 
 
 @dataclass(frozen=True)
@@ -219,28 +234,30 @@ class JobManager:
         duration = min(real_duration, info.duration)
         first = first_pass(duration, job.precision)
         tally = _Tally()
-        await self._recognize(job, audio, first, info.duration, len(first), tally)
+        await self._recognize(job, audio, first, info.duration, len(first), tally, try_speeds=True)
 
         answered = self._store.answered_clips(job.id)
         entries = build_entries([answered[position] for position in first if position in answered], info.duration)
         second = second_pass(first, entries)
-        await self._recognize(job, audio, second, info.duration, len(first) + len(second), tally)
+        await self._recognize(job, audio, second, info.duration, len(first) + len(second), tally,
+                              try_speeds=False)
         return build_entries(self._store.answered_clips(job.id).values(), info.duration)
 
     async def _recognize(self, job: StoredJob, audio: Path, positions: Iterable[int], duration: float,
-                         total: int, tally: _Tally) -> None:
+                         total: int, tally: _Tally, try_speeds: bool) -> None:
         """Pregunta al motor por los fragmentos que aún no tienen respuesta."""
         engine = self._engines[job.engine]
+        # Cada velocidad es otra petición, y en un motor de pago otro cobro
+        try_speeds = try_speeds and not engine.is_paid
         clips = self._store.answered_clips(job.id)
         self._store.set_clips_total(job.id, total)
         self._show_found(clips.values(), duration)
         for position in positions:
             if position in clips:
                 continue
-            path = audio.with_name("clip.wav")
-            await extract_clip(audio, position, path)
+            speeds = speeds_from(tally.speed) if try_speeds else (tally.speed,)
             try:
-                match = await engine.recognize(path, lambda seconds: self._update_live(waiting=True))
+                match = await self._ask(engine, audio, position, speeds, tally)
             except EngineAuthError as error:
                 raise AnalysisError("engine_auth", str(error)) from None
             except EngineRateLimited:
@@ -256,7 +273,21 @@ class JobManager:
                 tally.answered += 1
                 clips[position] = Clip(position, match)
                 self._store.save_clip(job.id, clips[position])
+            self._live = replace(self._live, requests_per_clip=tally.requests / (tally.answered + tally.failed))
             self._show_found(clips.values(), duration)
+
+    async def _ask(self, engine: Recognizer, audio: Path, position: int, speeds: Iterable[float],
+                   tally: _Tally) -> Optional[Match]:
+        """Pregunta por un fragmento a cada velocidad, hasta que una da una canción."""
+        path = audio.with_name("clip.wav")
+        for speed in speeds:
+            await extract_clip(audio, position, path, speed)
+            tally.requests += 1
+            match = await engine.recognize(path, lambda seconds: self._update_live(waiting=True))
+            if match and not is_dj_set(match.artist, match.title):
+                tally.recognized(match, speed)
+                return match
+        return None
 
     def _show_found(self, clips: Iterable[Clip], duration: float) -> None:
         entries = build_entries(clips, duration)

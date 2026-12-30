@@ -14,6 +14,9 @@ _VERSION_WORDS = {
 # Marca que ponen las tiendas a las pistas de un disco mezclado: es la misma grabación
 _MIXED_MARK = "mixed"
 
+# Palabras de los nombres de sesiones, que los motores a veces dan en lugar de una canción
+_DJ_SET = re.compile(r"\b(?:sesion|b2b|dj set|liveset|podcast)\b")
+
 # Último grupo entre paréntesis o corchetes: "Heroes (DJ Juanma Remix)"
 _TRAILING_GROUP = re.compile(r"\s*(?:\(([^()]*)\)|\[([^\[\]]*)\])\s*$")
 
@@ -70,6 +73,16 @@ def artist_names(artist: str) -> frozenset[str]:
     """Cada artista por separado, normalizado: "Fred again.. & Delilah" → {"fred again", "delilah"}."""
     names = (normalize(name) for name in _ARTIST_SEPARATORS.split(artist))
     return frozenset(name for name in names if name)
+
+
+def is_dj_set(artist: str, title: str) -> bool:
+    """Si la respuesta de un motor nombra una sesión de otro DJ, no una canción.
+
+    "B-GORMOR - B-GORMOR SET VULKAN" lo es; "Robyn - Set Me Free", no.
+    """
+    artist, title = normalize(artist), normalize(title)
+    is_named_after_artist = bool(artist) and f"{title} ".startswith(f"{artist} set ")
+    return is_named_after_artist or _DJ_SET.search(f"{artist} | {title}") is not None
 
 
 def _is_version(text: str) -> bool:

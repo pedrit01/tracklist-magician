@@ -63,7 +63,7 @@ function details(job: Job, engine?: Engine): string {
   ];
   const pending = job.clips_total - job.clips_done;
   if (engine?.seconds_per_request && pending > 0) {
-    parts.push(`Quedan unos ${formatDuration(pending * engine.seconds_per_request)}.`);
+    parts.push(`Quedan unos ${formatDuration(pending * job.requests_per_clip * engine.seconds_per_request)}.`);
   }
   if (job.waiting) parts.push(`${engine?.label ?? "El motor"} ha pedido ir más despacio; sigue solo en unos segundos.`);
   return parts.join(" ");

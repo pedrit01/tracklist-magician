@@ -121,6 +121,7 @@ class JobOut(BaseModel):
     clips_total: int
     tracks_found: int
     waiting: bool
+    requests_per_clip: float
     created_at: str
     started_at: Optional[str]
     finished_at: Optional[str]

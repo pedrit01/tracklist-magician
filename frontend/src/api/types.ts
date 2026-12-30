@@ -61,6 +61,7 @@ export interface Job {
   clips_total: number;
   tracks_found: number;
   waiting: boolean;
+  requests_per_clip: number;
 }
 
 export interface Entry {

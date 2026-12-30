@@ -12,6 +12,11 @@ from src.core.models import EntryKind, TracklistEntry
 # Ventana que usa Shazam; con 15 segundos o más no encuentra nada
 CLIP_SECONDS = 12
 
+# Velocidades a las que se prueba un fragmento. En hardcore y newstyle los DJ aceleran
+# los temas, y el motor solo los reconoce al ralentizarlos (medido en sesiones reales)
+ORIGINAL_SPEED = 1.0
+SPEEDS = (ORIGINAL_SPEED, 0.94, 0.88)
+
 
 class Precision(StrEnum):
     FAST = "fast"
@@ -50,6 +55,15 @@ def second_pass(tried: Iterable[int], entries: Iterable[TracklistEntry]) -> list
             if any(gap.position <= middle and middle + CLIP_SECONDS <= gap.end for gap in gaps)]
 
 
-def max_requests(duration: float, precision: Precision) -> int:
-    """Máximo de peticiones contando la segunda pasada, sin los reintentos por error."""
-    return 2 * len(first_pass(duration, precision))
+def speeds_from(preferred: float) -> tuple[float, ...]:
+    """Todas las velocidades, empezando por la indicada."""
+    return (preferred, *(speed for speed in SPEEDS if speed != preferred))
+
+
+def max_requests(duration: float, precision: Precision, speeds: int = 1) -> int:
+    """Máximo de peticiones contando la segunda pasada, sin los reintentos por error.
+
+    Args:
+        speeds: velocidades que se prueban en la pasada principal. La segunda usa solo una.
+    """
+    return (speeds + 1) * len(first_pass(duration, precision))

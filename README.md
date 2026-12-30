@@ -25,15 +25,15 @@ En Linux, si el contenedor no arranca y `docker compose logs` dice que no se pue
 3. Revisa el tracklist. Las canciones que solo se han reconocido una vez salen como dudosas, y los tramos sin reconocer también se ven. Puedes corregir, añadir, confirmar o borrar canciones, y abrir la sesión en su minuto. Mixcloud no permite enlazar a un minuto, así que ahí se abre desde el principio.
 4. Copia el tracklist o expórtalo.
 
-| precisión | un fragmento cada | sesión de 2 horas |
+| precisión | un fragmento cada | sesión de 1 hora, si se reconoce todo a la primera |
 | --- | --- | --- |
-| Rápida | 60 segundos | unos 40 minutos |
-| Normal | 30 segundos | unos 75 minutos |
-| Exhaustiva | 15 segundos | unas 2 horas y media |
+| Rápida | 60 segundos | unos 20 minutos |
+| Normal | 30 segundos | unos 40 minutos |
+| Exhaustiva | 15 segundos | unos 75 minutos |
 
-Son tiempos aproximados, y una segunda pasada por los tramos dudosos puede alargarlos. Shazam limita las peticiones, y la aplicación espera cuando se lo pide.
+En hardcore, newstyle y otros estilos los DJ aceleran los temas, y Shazam no los reconoce así. Por eso, cuando un fragmento falla, la aplicación lo prueba también un 6 % y un 12 % más lento. Encuentra más canciones, pero tarda más: si Shazam apenas reconoce nada, hasta cuatro veces los tiempos de la tabla. Shazam limita las peticiones, y la aplicación espera cuando se lo pide.
 
-Shazam no reconoce todo. Fallan sobre todo los temas inéditos, los mashups, las canciones con la velocidad muy cambiada y las introducciones, donde a veces da una canción equivocada.
+Shazam no reconoce todo. Fallan sobre todo los temas inéditos o poco conocidos, los mashups y las introducciones, donde a veces da una canción equivocada.
 
 ### Llevarlo a fake-music-hunter
 

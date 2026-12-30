@@ -8,7 +8,7 @@ test("del enlace al tracklist sin recargar", async ({ page }) => {
   await page.getByLabel(LINK).fill(newLink());
   const found = page.getByRole("region", { name: "Sesión encontrada" });
   await expect(found.getByRole("heading")).toContainText("Thunderdome 2019");
-  await expect(found).toContainText("Tardará entre 6 min y 15 min");
+  await expect(found).toContainText("Tardará entre 6 min y 25 min");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/sesiones\/\d+/);
   await expect(page.getByRole("progressbar")).toBeVisible();

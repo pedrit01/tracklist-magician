@@ -20,9 +20,9 @@ def audio(tmp_path_factory):
 @pytest.fixture
 def fast_clips(monkeypatch):
     """Sustituye el corte del audio, que ya se prueba aparte."""
-    async def write_clip(audio, position, target):
+    async def write_clip(audio, position, target, speed=1.0):
         assert audio.is_file()
-        target.write_bytes(b"clip")
+        target.write_text(f"{position} {speed}")
 
     monkeypatch.setattr("src.web.jobs.extract_clip", write_clip)
 

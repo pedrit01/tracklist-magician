@@ -1,6 +1,6 @@
 import pytest
 
-from src.core.titles import artist_names, normalize, song_key, split_version
+from src.core.titles import is_dj_set, artist_names, normalize, song_key, split_version
 
 
 @pytest.mark.parametrize("title, expected", [
@@ -65,3 +65,22 @@ def test_mixed_mark_is_dropped(title, expected):
     ("A, B feat. C vs D x E", {"a", "b", "c", "d", "e"}), ("Max Andersen", {"max andersen"}), ("", set())])
 def test_artist_names(artist, names):
     assert artist_names(artist) == names
+
+
+@pytest.mark.parametrize("artist, title", [
+    ("B-GORMOR", "B-GORMOR SET VULKAN X MR"),
+    ("FRAGO RAVES", "SESION GRANADA HUGO_RIBEIRO_04"), ("Dj Alex", "Sesión Newstyle Vol. 3"),
+    ("DJ CHIPI", "KORRUN B2B CHIPI // FLOW PUB UNDERGROUND"),
+    ("Technoboy", "Defqon.1 2003 (Liveset)"), ("Alguien", "Verano (DJ Set)"), ("Hard Podcast", "Episodio 12"),
+])
+def test_sets_of_other_djs(artist, title):
+    assert is_dj_set(artist, title)
+
+
+@pytest.mark.parametrize("artist, title", [
+    ("Quevedo", "Bzrp Music Sessions, Vol. 52"), ("Robyn", "Set Me Free"), ("", "Set It Off"),
+    ("X-Session", "The Sound (Milk Inc Remix)"), ("B2", "Reset"), ("Showtek", "Loco"), ("Sunset", "Sunset"),
+    ("Miss K8", "Obsesion"),
+])
+def test_songs_that_are_not_sets(artist, title):
+    assert not is_dj_set(artist, title)

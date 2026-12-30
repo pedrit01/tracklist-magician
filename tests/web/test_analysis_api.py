@@ -57,7 +57,9 @@ def test_preview_estimates_the_cost(api):
     assert len(estimates) == 6
     assert estimates["audd", "normal"] == {"engine": "audd", "precision": "normal", "requests": 120,
                                            "max_requests": 240, "cost": 0.6, "max_cost": 1.2, "over_limit": False}
-    assert estimates["shazam", "normal"]["cost"] is None
+    # Shazam puede probar cada fragmento a tres velocidades
+    shazam = estimates["shazam", "normal"]
+    assert (shazam["requests"], shazam["max_requests"], shazam["cost"]) == (120, 480, None)
 
 
 @pytest.mark.parametrize("url, code", [

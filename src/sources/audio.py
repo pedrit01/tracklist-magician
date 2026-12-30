@@ -4,9 +4,11 @@ Duración y fragmentos del audio descargado, con ffmpeg.
 
 from pathlib import Path
 
-from src.core.sampling import CLIP_SECONDS
+from src.core.sampling import CLIP_SECONDS, ORIGINAL_SPEED
 from src.sources.errors import SourceError
 from src.sources.process import running
+
+CLIP_RATE = 44100
 
 # Parte de la duración anunciada que debe tener el audio para darlo por completo
 MIN_COMPLETE_FRACTION = 0.95
@@ -28,11 +30,16 @@ def check_complete(duration: float, announced: float) -> None:
         raise SourceError("incomplete_audio", "La plataforma solo ofrece un avance de esta sesión, no el audio completo")
 
 
-async def extract_clip(audio: Path, position: int, target: Path) -> None:
-    """Guarda en `target` un fragmento en WAV mono de 16 bits a 44,1 kHz."""
+async def extract_clip(audio: Path, position: int, target: Path, speed: float = ORIGINAL_SPEED) -> None:
+    """Guarda en `target` un fragmento en WAV mono de 16 bits a 44,1 kHz.
+
+    Con `speed` menor que 1 suena más lento y más grave, como al frenar un
+    plato. Dura lo mismo, así que abarca menos segundos de la sesión.
+    """
     await _run(audio.parent, "ffmpeg", "-v", "error", "-nostdin", "-y",
-               "-ss", str(position), "-i", str(audio), "-t", str(CLIP_SECONDS),
-               "-vn", "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(target))
+               "-ss", str(position), "-t", str(CLIP_SECONDS * speed), "-i", str(audio),
+               "-vn", "-ac", "1", "-af", f"aresample={CLIP_RATE},asetrate={round(CLIP_RATE * speed)}",
+               "-ar", str(CLIP_RATE), "-c:a", "pcm_s16le", str(target))
 
 
 async def _run(home: Path, *command: str) -> bytes:

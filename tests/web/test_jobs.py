@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-from src.core.sampling import Precision
+from src.core.models import Match
+from src.core.sampling import SPEEDS, Precision, max_requests
 from src.engines.base import EngineAuthError, EngineRateLimited, EngineUnavailable
 from src.sources.errors import SourceError
 from src.web.database import Database
@@ -130,6 +131,106 @@ def test_nothing_recognized_is_not_a_failure(run):
         set_id = bench.add_set()
         assert (await bench.analyze(set_id)).status is JobStatus.COMPLETED
         assert bench.tracks(set_id) == "-"
+    run(test)
+
+
+# --- Velocidades ------------------------------------------------------------------------------
+
+def play(bench, songs):
+    """Motor gratuito que reconoce cada fragmento a una sola velocidad: {posición: (velocidad, canción)}.
+
+    Devuelve la lista de lo que se le pregunta.
+    """
+    asked = []
+
+    async def recognize(clip, on_wait=None):
+        position, speed = clip.read_text().split()
+        asked.append((int(position), float(speed)))
+        right_speed, match = songs.get(int(position), (None, None))
+        return match if float(speed) == right_speed else None
+
+    bench.engine.recognize = recognize
+    bench.engine.is_paid = False
+    return asked
+
+
+def test_sped_up_songs(run):
+    async def test(bench):
+        a, b = song("A"), song("B")
+        asked = play(bench, {**{30 * i: (0.88, a) for i in range(5)}, **{30 * i: (1.0, b) for i in range(5, 10)}})
+        set_id = bench.add_set()
+        job = bench.jobs.enqueue(set_id, "shazam", NORMAL)
+        snapshots = [snapshot async for snapshot in bench.jobs.follow(job.id)]
+        # La recuerda cuando se repite la misma canción, y vuelve a buscarla al cambiar de tema
+        assert asked == [(0, 1), (0, 0.94), (0, 0.88), (30, 1), (30, 0.94), (30, 0.88), (60, 0.88), (90, 0.88),
+                         (120, 0.88), (150, 0.88), (150, 1), (180, 0.88), (180, 1), (210, 1), (240, 1), (270, 1)]
+        entries = bench.store.list_entries(set_id)
+        assert [(entry["title"], entry["position"], entry["detections"]) for entry in entries] == [
+            ("A", 0, 5), ("B", 150, 5)]
+        assert 1.6 in [snapshot.live.requests_per_clip for snapshot in snapshots]
+    run(test)
+
+
+def test_a_single_wrong_song_does_not_change_the_speed(run):
+    async def test(bench):
+        songs = {30 * i: (1.0, song("A")) for i in range(10)}
+        songs[120] = (0.88, song("X"))
+        asked = play(bench, songs)
+        set_id = bench.add_set()
+        await bench.analyze(set_id)
+        assert [speed for position, speed in asked if position > 120] == [1] * 5
+        assert bench.tracks(set_id) == "A"
+    run(test)
+
+
+def test_nothing_recognized_at_any_speed(run):
+    async def test(bench):
+        asked = play(bench, {})
+        set_id = bench.add_set()
+        assert (await bench.analyze(set_id)).status is JobStatus.COMPLETED
+        assert len(asked) == 10 * 3 + 9       # la segunda pasada prueba una sola velocidad
+        assert len(asked) <= max_requests(300, NORMAL, speeds=len(SPEEDS))
+        assert bench.tracks(set_id) == "-"
+    run(test)
+
+
+def test_second_pass_uses_the_last_speed_that_worked(run):
+    async def test(bench):
+        a, b = song("A"), song("B")
+        asked = play(bench, {0: (0.94, a), 30: (0.94, a), 135: (0.94, b), 240: (0.94, a), 270: (0.94, a)})
+        set_id = bench.add_set()
+        await bench.analyze(set_id)
+        second_pass = [request for request in asked if request[0] % 30]
+        assert second_pass and {speed for _, speed in second_pass} == {0.94}
+        found = next(entry for entry in bench.store.list_entries(set_id) if entry["title"] == "B")
+        assert (found["position"], found["confidence"]) == (135, "doubtful")
+    run(test)
+
+
+def test_sets_of_other_djs_are_not_songs(run):
+    async def test(bench):
+        other = Match(artist="B-GORMOR", title="B-GORMOR SET VULKAN X MR", track_id="9")
+        songs = {30 * i: (0.94, song("A")) for i in range(10)}
+        asked = play(bench, songs)
+        right = bench.engine.recognize
+
+        async def recognize(clip, on_wait=None):
+            return await right(clip) or other
+        bench.engine.recognize = recognize
+        set_id = bench.add_set()
+        await bench.analyze(set_id)
+        assert bench.tracks(set_id) == "A"
+        assert len(asked) == 12
+    run(test)
+
+
+def test_paid_engines_ask_once_for_each_clip(run):
+    async def test(bench):
+        asked = play(bench, {30 * i: (0.94, song("A")) for i in range(10)})
+        bench.engine.is_paid = True
+        await bench.analyze(bench.add_set())
+        assert {speed for _, speed in asked} == {1}
+        assert len(asked) == 10 + 9
     run(test)
 
 

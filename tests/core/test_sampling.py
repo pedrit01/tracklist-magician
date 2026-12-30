@@ -1,7 +1,9 @@
 import pytest
 
 from src.core.models import EntryKind, TracklistEntry
-from src.core.sampling import CLIP_SECONDS, Precision, SetTooShortError, first_pass, max_requests, second_pass
+from src.core.sampling import (
+    CLIP_SECONDS, SPEEDS, Precision, SetTooShortError, first_pass, max_requests, second_pass, speeds_from,
+)
 
 HOUR = 3600
 
@@ -62,3 +64,14 @@ def test_max_requests_covers_both_passes():
     assert max_requests(HOUR, Precision.NORMAL) == 240
     everything = first_pass(HOUR, Precision.NORMAL)
     assert len(everything) + len(second_pass(everything, [gap(0, HOUR)])) <= 240
+
+
+def test_max_requests_counts_every_speed():
+    # Tres velocidades en cada fragmento y una en cada punto medio
+    assert max_requests(HOUR, Precision.NORMAL, speeds=len(SPEEDS)) == 480
+
+
+def test_speeds_start_with_the_last_that_worked():
+    assert speeds_from(1.0) == (1.0, 0.94, 0.88)
+    assert speeds_from(0.94) == (0.94, 1.0, 0.88)
+    assert speeds_from(0.88) == (0.88, 1.0, 0.94)

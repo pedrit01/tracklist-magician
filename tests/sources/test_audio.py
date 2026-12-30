@@ -55,3 +55,19 @@ def test_check_complete():
     with pytest.raises(SourceError) as error:
         check_complete(30, announced=5400)
     assert error.value.code == "incomplete_audio"
+
+
+@pytest.mark.parametrize("speed", [0.94, 0.88])
+def test_slower_clip(audio, tmp_path, speed):
+    target = tmp_path / "clip.wav"
+    asyncio.run(extract_clip(audio, 14, target, speed))
+    with wave.open(str(target)) as clip:
+        assert clip.getframerate() == 44100
+        samples = array("h", clip.readframes(clip.getnframes()))
+    assert len(samples) / 44100 == pytest.approx(12, abs=0.05)
+    # El tono empieza 6 segundos después del corte, que ralentizados son más
+    first_sound = next(index for index, sample in enumerate(samples) if abs(sample) > 1000)
+    assert first_sound / 44100 == pytest.approx(6 / speed, abs=0.1)
+    second = samples[-2 * 44100:-44100]
+    cycles = sum(before < 0 <= after for before, after in zip(second, second[1:]))
+    assert cycles == pytest.approx(440 * speed, abs=2)
