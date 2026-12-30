@@ -87,7 +87,9 @@ class Engine(Protocol):
 - **Shazam**: ShazamIO envía una huella, no el audio. Se deja `max_skew` sin activar, porque también descarta la música con la velocidad cambiada, algo habitual en una sesión.
 - **AudD**: usa el punto de acceso estándar, una petición por fragmento. El de audios largos cobra igual por cada 12 s, pero obligaría a un segundo flujo de muestreo, progreso y reintento.
 
-`pacing.py` envuelve cualquier motor: intervalo mínimo entre peticiones (Shazam 1,5 s y AudD 0,2 s, configurable), espera exponencial de 5, 10, 20 y 40 s con variación aleatoria, `Retry-After` si llega, y 5 intentos. Las peticiones van de una en una. Los intervalos son un punto de partida prudente, no límites publicados, y se ajustan en la tarea 9.3.
+`pacing.py` envuelve cualquier motor: intervalo mínimo entre peticiones (Shazam 13 s y AudD 0,2 s, configurable) y peticiones de una en una. Si el motor pide parar, espera 5, 10, 20 y 40 s con variación aleatoria, o lo que indique `Retry-After`, hasta 5 intentos; si pide más de 5 minutos, el análisis falla y se puede reintentar. Un fallo de red se repite solo dos veces, tras 2 y 4 s, para no tardar media hora en descubrir que el motor está caído.
+
+El intervalo de Shazam se midió en la fase 4: con 1,5 s y con 4 s rechaza la cuarta petición, sin `Retry-After`, y los usuarios de ShazamIO hablan de unas 5 por minuto (PR 82 de ese proyecto). No se cambia de identidad ni de dirección para esquivarlo. ShazamIO repite por su cuenta hasta 20 veces, también ante un 429, así que se sustituye su cliente HTTP por uno propio que hace un solo intento.
 
 ### 6. Guardar cada fragmento respondido
 
@@ -171,7 +173,7 @@ No hay login, así que las barreras son: puerto publicado solo en `127.0.0.1`, l
 | `TLM_PORT` | `8001` |
 | `TLM_ALLOWED_HOSTS` | `localhost,127.0.0.1` |
 | `TLM_MAX_DURATION_HOURS` | `6` |
-| `TLM_SHAZAM_MIN_INTERVAL` | `1.5` (segundos) |
+| `TLM_SHAZAM_MIN_INTERVAL` | `13` (segundos) |
 | `TLM_AUDD_API_TOKEN` | vacío: AudD desactivado |
 | `TLM_AUDD_MIN_INTERVAL` | `0.2` (segundos) |
 | `TLM_AUDD_PRICE_PER_1000` | `5` (dólares) |
@@ -188,7 +190,7 @@ Los motores y el descargador se inyectan en `create_app(...)`. Los tests usan un
 - [Descargar audio puede ir contra las condiciones de las plataformas] → Uso personal, audio temporal, sin cookies ni acceso a contenido restringido. El README lo explica.
 - [Sesiones con la velocidad cambiada, mashups y temas inéditos quedan sin identificar] → Los tramos se muestran y se pueden completar a mano. No se promete ningún porcentaje de acierto.
 - [El motor se equivoca con seguridad] → Se descartan detecciones aisladas y una sola detección queda como dudosa.
-- [Una sesión larga tarda] → Con 1,5 s entre peticiones, 240 fragmentos son al menos 6 minutos, más descarga, respuesta del motor y segunda pasada. El tiempo real se medirá en la tarea 9.3.
+- [Una sesión larga tarda] → Con 13 s entre peticiones, la pasada principal de una sesión de 2 horas dura unos 26 minutos con precisión rápida, 52 con la normal y 104 con la exhaustiva, más la segunda pasada. El análisis va en segundo plano y conserva lo ya reconocido.
 - [Corte exacto entre canciones] → El minuto tiene la precisión del intervalo elegido y se puede corregir.
 
 ## Migration Plan

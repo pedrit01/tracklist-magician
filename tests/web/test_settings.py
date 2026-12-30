@@ -19,7 +19,7 @@ def test_defaults():
     assert settings.port == 8001
     assert settings.allowed_hosts == ("localhost", "127.0.0.1")
     assert settings.max_duration_hours == 6
-    assert settings.shazam_min_interval == 1.5
+    assert settings.shazam_min_interval == 13
     assert settings.audd_min_interval == 0.2
     assert settings.audd_api_token is None
     assert settings.audd_price_per_1000 == 5

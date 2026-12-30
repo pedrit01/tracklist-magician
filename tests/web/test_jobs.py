@@ -1,0 +1,459 @@
+"""Análisis completos, con descarga y motor simulados. Las sesiones duran 5
+minutos: con precisión normal son 10 fragmentos, uno cada 30 segundos."""
+
+import asyncio
+import subprocess
+from contextlib import asynccontextmanager
+
+import pytest
+
+from src.core.sampling import Precision
+from src.engines.base import EngineAuthError, EngineRateLimited, EngineUnavailable
+from src.sources.errors import SourceError
+from src.web.database import Database
+from src.web.errors import ApiError
+from src.web.jobs import JobManager, _Tally
+from src.web.store import JobStatus, Store
+from tests.web.fakes import FakeEngine, FakeSource, make_info, song
+
+NORMAL = Precision.NORMAL
+ALL_STATUSES = [JobStatus.QUEUED, JobStatus.DOWNLOADING, JobStatus.RECOGNIZING, JobStatus.COMPLETED]
+
+
+@pytest.fixture(scope="session")
+def audio(tmp_path_factory):
+    path = tmp_path_factory.mktemp("audio") / "audio.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono", "-t", "300", str(path)],
+                   check=True)
+    return path
+
+
+@pytest.fixture(autouse=True)
+def fast_clips(request, monkeypatch):
+    """Cortar el audio ya se prueba aparte: aquí solo lo hace de verdad el análisis completo."""
+    async def write_clip(audio, position, target):
+        assert audio.is_file()
+        target.write_bytes(b"clip")
+
+    if request.node.name != "test_complete_analysis":
+        monkeypatch.setattr("src.web.jobs.extract_clip", write_clip)
+
+
+class Bench:
+    """Todo lo necesario para analizar, con atajos para los tests."""
+
+    def __init__(self, folder, audio):
+        self.temp_dir = folder / "tmp"
+        self.database = Database(folder / "db.sqlite3")
+        self.store = Store(self.database)
+        self.source = FakeSource(audio)
+        self.engine = FakeEngine()
+        self.create_manager()
+
+    def create_manager(self):
+        engines = {"shazam": self.engine, "audd": self.engine}
+        self.jobs = JobManager(self.store, self.source, engines, self.temp_dir)
+
+    def add_set(self, external_id="1", **changes):
+        return self.store.add_set(make_info(external_id, **changes)).id
+
+    async def finish(self, job):
+        """Espera a que termine y devuelve su estado final."""
+        async with asyncio.timeout(10):
+            return [snapshot.job async for snapshot in self.jobs.follow(job.id)][-1]
+
+    async def analyze(self, set_id, **options):
+        return await self.finish(self.jobs.enqueue(set_id, "shazam", NORMAL, **options))
+
+    def tracks(self, set_id):
+        return "".join(row["title"] or "-" for row in self.store.list_entries(set_id))
+
+    def temp_files(self):
+        return list(self.temp_dir.rglob("*"))
+
+    def edit_something(self, set_id):
+        with self.database.transaction() as connection:
+            connection.execute("UPDATE entries SET edited = 1 WHERE set_id = ?", (set_id,))
+
+
+@pytest.fixture
+def run(tmp_path, audio):
+    """Ejecuta un test asíncrono con el gestor en marcha."""
+
+    @asynccontextmanager
+    async def started():
+        bench = Bench(tmp_path, audio)
+        bench.jobs.start()
+        try:
+            yield bench
+        finally:
+            await bench.jobs.stop()
+            bench.database.close()
+
+    def execute(test):
+        async def body():
+            async with started() as bench:
+                await test(bench)
+        asyncio.run(body())
+    return execute
+
+
+# --- Análisis completo --------------------------------------------------------------------
+
+def test_complete_analysis(run):
+    async def test(bench):
+        names = "AAA-BBBCCC"
+        bench.engine.answer = lambda index: None if names[index] == "-" else song(names[index])
+        set_id = bench.add_set()
+        job = bench.jobs.enqueue(set_id, "shazam", NORMAL)
+        snapshots = [snapshot async for snapshot in bench.jobs.follow(job.id)]
+
+        statuses = [snapshot.job.status for snapshot in snapshots]
+        assert list(dict.fromkeys(statuses)) == ALL_STATUSES
+        done = [snapshot.job.clips_done for snapshot in snapshots]
+        assert done == sorted(done)
+        final = snapshots[-1].job
+        assert (final.clips_done, final.clips_total) == (10, 10)
+        assert max(snapshot.live.tracks_found for snapshot in snapshots) == 3
+
+        assert bench.tracks(set_id) == "ABC"
+        assert bench.store.get_set(set_id).active_job_id == job.id
+        first = bench.store.list_entries(set_id)[0]
+        assert (first["artist"], first["detections"], first["confidence"]) == ("Artista A", 3, "sure")
+        assert bench.temp_files() == []
+    run(test)
+
+
+def test_second_pass_fills_the_gap(run):
+    async def test(bench):
+        # Fragmentos 3 a 6 sin reconocer: 5 puntos medios, y el motor reconoce el tercero
+        names = "AAA----CCC" + "--B--"
+        bench.engine.answer = lambda index: None if names[index] == "-" else song(names[index])
+        set_id = bench.add_set()
+        job = await bench.analyze(set_id)
+        assert (job.clips_done, job.clips_total) == (15, 15)
+        assert bench.engine.requests == 15
+        assert bench.tracks(set_id) == "ABC"
+    run(test)
+
+
+def test_nothing_recognized_is_not_a_failure(run):
+    async def test(bench):
+        bench.engine.answer = lambda index: None
+        set_id = bench.add_set()
+        assert (await bench.analyze(set_id)).status is JobStatus.COMPLETED
+        assert bench.tracks(set_id) == "-"
+    run(test)
+
+
+# --- Fallos -----------------------------------------------------------------------------------
+
+def test_download_failure(run):
+    async def test(bench):
+        bench.source.error = SourceError("private", "La sesión es privada")
+        job = await bench.analyze(bench.add_set())
+        assert (job.status, job.error_code, job.error_message) == (JobStatus.FAILED, "private", "La sesión es privada")
+        assert bench.engine.requests == 0
+        assert bench.temp_files() == []
+    run(test)
+
+
+def test_incomplete_audio(run):
+    async def test(bench):
+        job = await bench.analyze(bench.add_set(duration=5400))
+        assert (job.status, job.error_code) == (JobStatus.FAILED, "incomplete_audio")
+        assert bench.engine.requests == 0
+    run(test)
+
+
+def fail_at(*indexes, error=EngineUnavailable):
+    def answer(index):
+        if index in indexes:
+            raise error("fallo")
+        return song("A")
+    return answer
+
+
+def test_a_few_failed_clips_are_tolerated(run):
+    async def test(bench):
+        bench.engine.answer = fail_at(4)      # 1 de 10: justo el 10 %
+        set_id = bench.add_set()
+        assert (await bench.analyze(set_id)).status is JobStatus.COMPLETED
+        assert bench.tracks(set_id) == "A"
+    run(test)
+
+
+def test_too_many_failed_clips(run):
+    async def test(bench):
+        bench.engine.answer = fail_at(4, 6)
+        job = await bench.analyze(bench.add_set())
+        assert (job.status, job.error_code) == (JobStatus.FAILED, "engine_unavailable")
+        assert bench.engine.requests == 7     # no sigue preguntando
+        assert bench.temp_files() == []
+    run(test)
+
+
+def test_failures_of_both_passes_are_added(run):
+    async def test(bench):
+        # La primera pasada tiene un fallo de 10 y la segunda, uno de 9: 2 de 19 supera el 10 %
+        def answer(index):
+            if index in (4, 12):
+                raise EngineUnavailable("fallo")
+        bench.engine.answer = answer
+        job = await bench.analyze(bench.add_set())
+        assert (job.status, job.clips_total) == (JobStatus.FAILED, 19)
+    run(test)
+
+
+@pytest.mark.parametrize("answered, failed, hopeless", [
+    (0, 2, False), (0, 3, True),            # caído: no ha respondido a ninguno
+    (1, 3, False), (200, 24, False), (200, 25, True),
+])
+def test_when_to_give_up_in_a_two_hour_set(answered, failed, hopeless):
+    assert _Tally(answered, failed).is_hopeless(total=240) is hopeless
+
+
+@pytest.mark.parametrize("error, code", [(EngineAuthError, "engine_auth"), (EngineRateLimited, "engine_limited")])
+def test_errors_that_stop_at_once(run, error, code):
+    async def test(bench):
+        bench.engine.answer = fail_at(2, error=error)
+        job = await bench.analyze(bench.add_set())
+        assert (job.status, job.error_code) == (JobStatus.FAILED, code)
+        assert bench.engine.requests == 3
+        assert job.clips_done == 2            # se conserva lo reconocido
+    run(test)
+
+
+def test_unexpected_error_does_not_stop_the_queue(run):
+    async def test(bench):
+        bench.source.error = RuntimeError("detalle interno")
+        failed = await bench.analyze(bench.add_set("1"))
+        assert (failed.status, failed.error_code) == (JobStatus.FAILED, "internal_error")
+        assert "detalle" not in failed.error_message
+        bench.source.error = None
+        assert (await bench.analyze(bench.add_set("2"))).status is JobStatus.COMPLETED
+    run(test)
+
+
+# --- Cola y cancelación ---------------------------------------------------------------------------
+
+async def start_three(bench):
+    """Un análisis detenido en el tercer fragmento y dos en cola."""
+    bench.engine.pause_at = 2
+    jobs = [bench.jobs.enqueue(bench.add_set(name), "shazam", NORMAL) for name in ("1", "2", "3")]
+    await asyncio.wait_for(bench.engine.paused.wait(), 10)
+    return jobs
+
+
+def test_queue_keeps_the_order(run):
+    async def test(bench):
+        jobs = await start_three(bench)
+        assert [bench.jobs.snapshot(job.id).queue_position for job in jobs] == [None, 1, 2]
+        assert bench.jobs.snapshot(jobs[0].id).live.waiting
+        bench.engine.gate.set()
+        for job in jobs:
+            assert (await bench.finish(job)).status is JobStatus.COMPLETED
+        assert bench.source.downloads == ["1", "2", "3"]
+    run(test)
+
+
+def test_waiting_notice_disappears_with_the_next_answer(run):
+    async def test(bench):
+        [job, *_] = await start_three(bench)
+        bench.engine.pause_at = 3
+        bench.engine.paused.clear()
+        gate, bench.engine.gate = bench.engine.gate, asyncio.Event()
+        bench.engine.notify_wait = False
+        gate.set()
+        await asyncio.wait_for(bench.engine.paused.wait(), 10)
+        snapshot = bench.jobs.snapshot(job.id)
+        assert snapshot.job.clips_done == 3
+        assert not snapshot.live.waiting
+    run(test)
+
+
+def test_cancel_running_job(run):
+    async def test(bench):
+        jobs = await start_three(bench)
+        cancelled = await asyncio.wait_for(bench.jobs.cancel(jobs[0].id), 5)
+        assert cancelled.status is JobStatus.CANCELLED
+        assert not (bench.temp_dir / str(jobs[0].id)).exists()
+        for job in jobs[1:]:
+            assert (await bench.finish(job)).status is JobStatus.COMPLETED
+        assert bench.temp_files() == []
+        assert bench.engine.requests == 3 + 10 + 10
+    run(test)
+
+
+def test_cancel_during_the_download(run):
+    async def test(bench):
+        bench.source.gate = asyncio.Event()
+        job = bench.jobs.enqueue(bench.add_set(), "shazam", NORMAL)
+        async for snapshot in bench.jobs.follow(job.id):
+            if snapshot.live.download_percent == 50:
+                break
+        assert (await bench.jobs.cancel(job.id)).status is JobStatus.CANCELLED
+        assert bench.temp_files() == []
+        assert bench.engine.requests == 0
+    run(test)
+
+
+def test_cancel_queued_job(run):
+    async def test(bench):
+        jobs = await start_three(bench)
+        assert (await bench.jobs.cancel(jobs[1].id)).status is JobStatus.CANCELLED
+        assert bench.jobs.snapshot(jobs[2].id).queue_position == 1
+        bench.engine.gate.set()
+        await bench.finish(jobs[2])
+        assert bench.source.downloads == ["1", "3"]
+    run(test)
+
+
+def test_cancel_right_after_sending(run):
+    async def test(bench):
+        job = bench.jobs.enqueue(bench.add_set(), "shazam", NORMAL)
+        await asyncio.sleep(0)
+        assert (await bench.jobs.cancel(job.id)).status is JobStatus.CANCELLED
+        assert (await bench.analyze(bench.add_set("2"))).status is JobStatus.COMPLETED
+        assert bench.source.downloads[-1] == "2"
+    run(test)
+
+
+def test_cannot_cancel_a_finished_job(run):
+    async def test(bench):
+        job = await bench.analyze(bench.add_set())
+        with pytest.raises(ApiError) as error:
+            await bench.jobs.cancel(job.id)
+        assert error.value.status == 409
+        assert bench.store.get_job(job.id) == job
+        with pytest.raises(ApiError) as error:
+            await bench.jobs.cancel(999)
+        assert error.value.status == 404
+    run(test)
+
+
+# --- Reintentar y volver a analizar -------------------------------------------------------------------
+
+def test_retry_only_asks_for_what_is_missing(run):
+    async def test(bench):
+        bench.engine.answer = fail_at(2, 6, error=EngineUnavailable)
+        set_id = bench.add_set()
+        failed = await bench.analyze(set_id)
+        assert failed.status is JobStatus.FAILED
+        before = bench.engine.requests        # 7: cinco respuestas y dos fallos
+        bench.engine.answer = lambda index: song("A")
+
+        queued = bench.jobs.retry(failed.id)
+        assert queued.clips_done == 5         # los fallidos ya no cuentan
+        finished = await bench.finish(queued)
+        assert (finished.id, finished.status, finished.error_code) == (failed.id, JobStatus.COMPLETED, None)
+        assert bench.engine.requests - before == 5
+        assert bench.source.downloads == ["1", "1"]
+        assert bench.store.list_entries(set_id)[0]["detections"] == 10
+    run(test)
+
+
+def test_retry_after_cancelling(run):
+    async def test(bench):
+        jobs = await start_three(bench)
+        await bench.jobs.cancel(jobs[0].id)
+        bench.jobs.retry(jobs[0].id)
+        assert (await bench.finish(jobs[0])).status is JobStatus.COMPLETED
+        # Pasa al final de la cola
+        assert bench.source.downloads == ["1", "2", "3", "1"]
+    run(test)
+
+
+def test_retry_a_completed_job(run):
+    async def test(bench):
+        job = await bench.analyze(bench.add_set())
+        with pytest.raises(ApiError) as error:
+            bench.jobs.retry(job.id)
+        assert error.value.code == "job_completed"
+    run(test)
+
+
+def test_a_completed_job_cannot_be_stopped(run):
+    async def test(bench):
+        job = await bench.analyze(bench.add_set())
+        bench.store.stop_job(job.id, JobStatus.CANCELLED)
+        assert bench.store.get_job(job.id) == job
+    run(test)
+
+
+def test_one_job_at_a_time_for_each_set(run):
+    async def test(bench):
+        jobs = await start_three(bench)
+        for job in jobs[:2]:
+            with pytest.raises(ApiError) as error:
+                bench.jobs.enqueue(job.set_id, "audd", NORMAL)
+            assert error.value.code == "set_busy"
+    run(test)
+
+
+def test_new_analysis_replaces_the_tracklist(run):
+    async def test(bench):
+        set_id = bench.add_set()
+        await bench.analyze(set_id)
+        bench.engine.answer = lambda index: song("B")
+        job = bench.jobs.enqueue(set_id, "audd", Precision.FAST)
+        assert (await bench.finish(job)).clips_total == 5
+        assert bench.tracks(set_id) == "B"
+        assert bench.store.get_set(set_id).active_job_id == job.id
+    run(test)
+
+
+@pytest.mark.parametrize("how", ["fail", "cancel"])
+def test_unfinished_new_analysis_keeps_the_tracklist(run, how):
+    async def test(bench):
+        set_id = bench.add_set()
+        first = await bench.analyze(set_id)
+        bench.engine.answer = fail_at(*range(100)) if how == "fail" else lambda index: song("B")
+        if how == "cancel":
+            bench.engine.pause_at = 12
+        job = bench.jobs.enqueue(set_id, "audd", NORMAL)
+        if how == "cancel":
+            await asyncio.wait_for(bench.engine.paused.wait(), 10)
+            await bench.jobs.cancel(job.id)
+        assert (await bench.finish(job)).status in (JobStatus.FAILED, JobStatus.CANCELLED)
+        assert bench.tracks(set_id) == "A"
+        assert bench.store.get_set(set_id).active_job_id == first.id
+    run(test)
+
+
+def test_edits_need_confirmation(run):
+    async def test(bench):
+        set_id = bench.add_set()
+        await bench.analyze(set_id)
+        bench.edit_something(set_id)
+        with pytest.raises(ApiError) as error:
+            bench.jobs.enqueue(set_id, "shazam", NORMAL)
+        assert (error.value.status, error.value.code) == (409, "edits_would_be_lost")
+        assert (await bench.analyze(set_id, discard_edits=True)).status is JobStatus.COMPLETED
+        assert not bench.store.has_edits(set_id)
+    run(test)
+
+
+# --- Reinicio --------------------------------------------------------------------------------------------
+
+def test_restart_with_pending_work(run):
+    async def test(bench):
+        jobs = await start_three(bench)
+        await bench.jobs.stop()
+        leftover = bench.temp_dir / "99" / "audio.m4a.part"
+        leftover.parent.mkdir(parents=True)
+        leftover.write_bytes(b"resto")
+
+        bench.engine.pause_at = None
+        bench.create_manager()
+        bench.jobs.start()
+        assert not leftover.exists()
+        interrupted = bench.store.get_job(jobs[0].id)
+        assert (interrupted.status, interrupted.error_code) == (JobStatus.FAILED, "interrupted")
+        for job in jobs[1:]:
+            assert (await bench.finish(job)).status is JobStatus.COMPLETED
+        assert bench.source.downloads == ["1", "2", "3"]
+
+        assert (await bench.finish(bench.jobs.retry(jobs[0].id))).status is JobStatus.COMPLETED
+        assert bench.engine.requests == 3 + 10 + 10 + 8
+    run(test)

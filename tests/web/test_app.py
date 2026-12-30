@@ -61,3 +61,10 @@ def test_unexpected_error_hides_the_details(app, client):
     assert response.status_code == 500
     assert "detalle interno" not in response.text
     assert response.json()["code"] == "internal_error"
+
+
+def test_start_and_stop(app, tmp_path):
+    with TestClient(app) as client:
+        assert client.get("/api/health").status_code == 200
+        assert (tmp_path / "tracklist-magician.sqlite3").is_file()
+        assert list((tmp_path / "tmp").iterdir()) == []
