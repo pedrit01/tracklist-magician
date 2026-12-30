@@ -99,9 +99,9 @@ Cada respuesta se guarda en `clips` en cuanto llega, también las que no reconoc
 
 Función pura `build_entries(clips, duration)`:
 
-1. Ordena por posición y asigna a cada detección una clave: el identificador del motor o `(artista, título, versión)` normalizados.
+1. Ordena por posición y compara las canciones: son la misma si coincide el identificador del motor o `(artista, título, versión)` normalizados.
 2. Descarta las detecciones únicas con la misma canción a ambos lados.
-3. Agrupa las consecutivas de la misma clave. Un hueco de 90 s o más corta el grupo.
+3. Agrupa las consecutivas de la misma canción. Un hueco de 90 s o más corta el grupo.
 4. Calcula minuto, número de detecciones y confianza.
 5. Añade los tramos sin identificar entre el final de un grupo y el comienzo del siguiente, y en los extremos.
 

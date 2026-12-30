@@ -81,7 +81,7 @@ Un fragmento que el motor no reconoce y uno que no se ha podido consultar MUST t
 - **THEN** el análisis falla en el primer rechazo, sin más peticiones, e indica que hay que revisar la clave
 
 ### Requirement: Unir detecciones de la misma canción
-Las detecciones de una misma canción SHALL formar una sola entrada cuando entre ellas no haya otra canción confirmada ni un tramo sin identificar. Dos detecciones son de la misma canción si coincide su identificador en el motor o, si falta, el artista, el título y la versión sin distinguir mayúsculas, tildes ni signos.
+Las detecciones de una misma canción SHALL formar una sola entrada cuando entre ellas no haya otra canción confirmada ni un tramo sin identificar. Dos detecciones son de la misma canción si coincide su identificador en el motor, o bien el artista, el título y la versión sin distinguir mayúsculas, tildes ni signos.
 
 #### Scenario: Canción larga
 - **WHEN** ocho fragmentos seguidos devuelven la misma canción
@@ -94,6 +94,10 @@ Las detecciones de una misma canción SHALL formar una sola entrada cuando entre
 #### Scenario: Suena dos veces
 - **WHEN** una canción suena al principio y otra vez una hora después, con otras en medio
 - **THEN** hay dos entradas
+
+#### Scenario: Misma canción con dos identificadores
+- **WHEN** el motor devuelve "Bossma 7 - Heroes" en dos fragmentos seguidos con identificadores distintos
+- **THEN** hay una sola entrada con dos detecciones
 
 #### Scenario: Versiones distintas
 - **WHEN** se detecta "Heroes" y después "Heroes (DJ Juanma Remix)"

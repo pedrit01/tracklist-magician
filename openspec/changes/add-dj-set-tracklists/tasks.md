@@ -19,11 +19,11 @@ Todos los comandos se ejecutan en Docker. `dev` es la imagen de `docker/dev.Dock
 
 ## 3. Sesiones y descarga
 
-- [ ] 3.1 Implementar `sources/links.py`; verificar con tests todos los enlaces de `set-sources`, incluidos dominios que imitan, credenciales en la URL, direcciones IP y redirecciones hacia fuera, sin hacer peticiones reales
-- [ ] 3.2 Implementar en `sources/downloader.py` la consulta de metadatos y la traducción de errores (privada, directo, región, edad, extractor desactualizado) a mensajes propios; verificar con salidas de yt-dlp grabadas
-- [ ] 3.3 Implementar la descarga con progreso, cancelación, comprobación de espacio y de duración; verificar con un ejecutable falso que cancelar termina el proceso y que un avance de 30 s se rechaza
-- [ ] 3.4 Implementar `sources/audio.py` para cortar fragmentos con ffmpeg; verificar la duración y el formato con audio generado en el test
-- [ ] 3.5 Añadir una prueba `live` por plataforma que consulte una sesión pública; verificar que las tres pasan a mano y anotar la fecha en el README
+- [x] 3.1 Implementar `sources/links.py`; verificar con tests todos los enlaces de `set-sources`, incluidos dominios que imitan, credenciales en la URL, direcciones IP y redirecciones hacia fuera, sin hacer peticiones reales
+- [x] 3.2 Implementar en `sources/downloader.py` la consulta de metadatos y la traducción de errores (privada, directo, región, edad, extractor desactualizado) a mensajes propios; verificar con salidas de yt-dlp grabadas
+- [x] 3.3 Implementar la descarga con progreso, cancelación, comprobación de espacio y de duración; verificar con un ejecutable falso que cancelar termina el proceso y que un avance de 30 s se rechaza
+- [x] 3.4 Implementar `sources/audio.py` para cortar fragmentos con ffmpeg; verificar la duración y el formato con audio generado en el test
+- [x] 3.5 Añadir una prueba `live` por plataforma que consulte una sesión pública; verificar que las tres pasan a mano y anotar la fecha en el README
 
 ## 4. Motores
 

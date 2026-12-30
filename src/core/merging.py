@@ -4,7 +4,7 @@ Unión de las detecciones sueltas de una sesión en un tracklist.
 
 from dataclasses import dataclass
 from math import floor
-from typing import Hashable, Iterable
+from typing import Iterable
 
 from src.core.models import Clip, Confidence, EntryKind, Match, TracklistEntry
 from src.core.sampling import CLIP_SECONDS
@@ -20,7 +20,16 @@ SURE_DETECTIONS = 2
 class _Detection:
     position: int
     match: Match
-    key: Hashable
+    key: tuple[str, str, str]   # artista, título y versión normalizados
+
+    def is_same_song(self, other: "_Detection") -> bool:
+        """Basta con el identificador o con el texto.
+
+        El motor puede tener la misma canción con dos identificadores, uno por
+        cada disco en el que ha salido.
+        """
+        same_id = self.match.track_id is not None and self.match.track_id == other.match.track_id
+        return same_id or self.key == other.key
 
 
 @dataclass
@@ -59,8 +68,8 @@ def _detections(clips: Iterable[Clip]) -> list[_Detection]:
             for clip in sorted(recognized, key=lambda clip: clip.position)]
 
 
-def _key(match: Match) -> Hashable:
-    return match.track_id or song_key(match.artist, *split_version(match.title))
+def _key(match: Match) -> tuple[str, str, str]:
+    return song_key(match.artist, *split_version(match.title))
 
 
 def _group(detections: list[_Detection]) -> list[_Group]:
@@ -82,7 +91,7 @@ def _group(detections: list[_Detection]) -> list[_Group]:
 
 
 def _continues(group: _Group, detection: _Detection) -> bool:
-    return detection.key == group.first.key and detection.position - group.covered_until < GAP_SECONDS
+    return detection.is_same_song(group.first) and detection.position - group.covered_until < GAP_SECONDS
 
 
 def _is_isolated(group: _Group, detection: _Detection, following: _Detection) -> bool:
@@ -91,7 +100,7 @@ def _is_isolated(group: _Group, detection: _Detection, following: _Detection) ->
     Si la separa de ellas un tramo sin identificar, no hay motivo para dudar
     de que sea otra canción.
     """
-    return (following.key == group.first.key
+    return (following.is_same_song(group.first)
             and detection.position - group.covered_until < GAP_SECONDS
             and following.position - (detection.position + CLIP_SECONDS) < GAP_SECONDS)
 

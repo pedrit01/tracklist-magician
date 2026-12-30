@@ -57,9 +57,15 @@ def test_without_id_the_text_decides():
     assert entry.detections == 2
 
 
-def test_with_id_the_id_decides():
+def test_same_id_with_different_text():
     [entry] = build_entries([Clip(0, Match("Bossma 7", "Heroes", track_id="1")),
                              Clip(30, Match("Bossma Seven", "Heroes", track_id="1"))], 60)
+    assert entry.detections == 2
+
+
+def test_same_text_with_different_ids():
+    [entry] = build_entries([Clip(0, Match("Bossma 7", "Heroes", track_id="single")),
+                             Clip(30, Match("Bossma 7", "Heroes", track_id="recopilatorio"))], 60)
     assert entry.detections == 2
 
 
