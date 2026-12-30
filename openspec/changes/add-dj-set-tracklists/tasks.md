@@ -43,18 +43,18 @@ Todos los comandos se ejecutan en Docker. `dev` es la imagen de `docker/dev.Dock
 
 ## 6. API
 
-- [ ] 6.1 Implementar `engines`, `preview` y la creación de sesiones con detección de duplicados, estimación y tope de coste; verificar con tests los códigos 200, 202 y 422
-- [ ] 6.2 Implementar la consulta, el borrado y el listado con búsqueda, filtros, orden y paginación; verificar todos los escenarios de `set-archive`, incluidos los caracteres especiales
-- [ ] 6.3 Implementar la edición de entradas (editar, confirmar, añadir, identificar, quitar y restaurar); verificar todos los escenarios de corrección de `tracklists`, incluido el 409
-- [ ] 6.4 Implementar el progreso por SSE; verificar que un cliente que se conecta tarde recibe el estado actual y que el flujo se cierra al terminar
-- [ ] 6.5 Añadir la comprobación de `Host` y `Origin`; verificar que las peticiones ajenas reciben 403 y las propias funcionan
+- [x] 6.1 Implementar `engines`, `preview` y la creación de sesiones con detección de duplicados, estimación y tope de coste; verificar con tests los códigos 200, 202 y 422
+- [x] 6.2 Implementar la consulta, el borrado y el listado con búsqueda, filtros, orden y paginación; verificar todos los escenarios de `set-archive`, incluidos los caracteres especiales
+- [x] 6.3 Implementar la edición de entradas (editar, confirmar, añadir, identificar, quitar y restaurar); verificar todos los escenarios de corrección de `tracklists`, incluido el 409
+- [x] 6.4 Implementar el progreso por SSE; verificar que un cliente que se conecta tarde recibe el estado actual y que el flujo se cierra al terminar
+- [x] 6.5 Añadir la comprobación de `Host` y `Origin`; verificar que las peticiones ajenas reciben 403 y las propias funcionan
 
 ## 7. Exportación
 
-- [ ] 7.1 Implementar CSV y XLSX en `core/exporters.py`; verificar columnas, separador, BOM, fórmulas como texto y exclusión de dudosas
-- [ ] 7.2 Implementar el texto y los nombres de archivo; verificar los formatos de minuto y los títulos con caracteres no válidos
-- [ ] 7.3 Implementar la ruta de exportación; verificar las cabeceras de descarga y los casos 409
-- [ ] 7.4 Comprobar la compatibilidad con FMH ejecutando su lector sobre archivos exportados, con su repositorio montado en solo lectura en un contenedor; verificar que detecta artista, título y versión, el número de canciones y el nombre de la lista, y documentar el comando
+- [x] 7.1 Implementar CSV y XLSX en `core/exporters.py`; verificar columnas, separador, BOM, fórmulas como texto y exclusión de dudosas
+- [x] 7.2 Implementar el texto y los nombres de archivo; verificar los formatos de minuto y los títulos con caracteres no válidos
+- [x] 7.3 Implementar la ruta de exportación; verificar las cabeceras de descarga y los casos 409
+- [x] 7.4 Comprobar la compatibilidad con FMH ejecutando su lector sobre archivos exportados, con su repositorio montado en solo lectura en un contenedor; verificar que detecta artista, título y versión, el número de canciones y el nombre de la lista, y documentar el comando
 
 ## 8. Interfaz
 

@@ -2,7 +2,6 @@
 minutos: con precisión normal son 10 fragmentos, uno cada 30 segundos."""
 
 import asyncio
-import subprocess
 from contextlib import asynccontextmanager
 
 import pytest
@@ -20,23 +19,11 @@ NORMAL = Precision.NORMAL
 ALL_STATUSES = [JobStatus.QUEUED, JobStatus.DOWNLOADING, JobStatus.RECOGNIZING, JobStatus.COMPLETED]
 
 
-@pytest.fixture(scope="session")
-def audio(tmp_path_factory):
-    path = tmp_path_factory.mktemp("audio") / "audio.wav"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono", "-t", "300", str(path)],
-                   check=True)
-    return path
-
-
 @pytest.fixture(autouse=True)
-def fast_clips(request, monkeypatch):
-    """Cortar el audio ya se prueba aparte: aquí solo lo hace de verdad el análisis completo."""
-    async def write_clip(audio, position, target):
-        assert audio.is_file()
-        target.write_bytes(b"clip")
-
+def fast_clips_except_once(request):
+    """Solo corta el audio de verdad el análisis completo."""
     if request.node.name != "test_complete_analysis":
-        monkeypatch.setattr("src.web.jobs.extract_clip", write_clip)
+        request.getfixturevalue("fast_clips")
 
 
 class Bench:

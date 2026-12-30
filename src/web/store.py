@@ -79,8 +79,10 @@ class Store:
 
     def has_edits(self, set_id: int) -> bool:
         """El usuario ha corregido, confirmado, añadido o quitado algo del tracklist."""
+        # Una canción que añadió y luego quitó no deja nada que perder
         return self._database.query_one(
-            "SELECT 1 FROM entries WHERE set_id = ? AND (edited OR confirmed OR deleted) LIMIT 1",
+            """SELECT 1 FROM entries WHERE set_id = ? AND (edited OR confirmed OR deleted)
+                                       AND NOT (deleted AND original_json IS NULL) LIMIT 1""",
             (set_id,)) is not None
 
     # --- Análisis ----------------------------------------------------------------------
@@ -234,7 +236,8 @@ def _read_job(row: Optional[sqlite3.Row]) -> Optional[StoredJob]:
 def _entry_values(set_id: int, entry: TracklistEntry) -> tuple:
     match = entry.match or Match(artist="", title="")
     original = {"kind": entry.kind, "position": entry.position, "end_position": entry.end, "artist": match.artist,
-                "title": entry.title, "version": entry.version, "confidence": entry.confidence}
+                "title": entry.title, "version": entry.version, "confidence": entry.confidence, "label": match.label,
+                "isrc": match.isrc, "artwork_url": match.artwork_url, "link": match.link}
     return (set_id, entry.kind, entry.position, entry.end, match.artist, entry.title, entry.version,
             entry.confidence, entry.detections, match.label, match.isrc, match.artwork_url, match.link,
             json.dumps(original, ensure_ascii=False), normalize(f"{match.artist} {entry.title} {entry.version}"))

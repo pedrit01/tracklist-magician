@@ -7,7 +7,7 @@ from typing import Callable, Optional
 
 from src.core.models import Match
 from src.sources.downloader import SetInfo
-from src.sources.links import Platform
+from src.sources.links import Platform, SetLink
 
 
 def make_info(external_id: str = "1", duration: float = 300, **changes) -> SetInfo:
@@ -28,6 +28,13 @@ class FakeSource:
         self.error: Optional[Exception] = None
         self.gate: Optional[asyncio.Event] = None
         self.downloads: list[str] = []
+        # Lo que sabe la plataforma de cada enlace, por su URL
+        self.infos: dict[str, SetInfo] = {}
+
+    async def fetch_info(self, link: SetLink) -> SetInfo:
+        if self.error:
+            raise self.error
+        return self.infos[link.url]
 
     async def download(self, info: SetInfo, folder: Path, on_progress: Callable[[float], None]) -> Path:
         self.downloads.append(info.external_id)

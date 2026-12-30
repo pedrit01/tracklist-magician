@@ -14,7 +14,7 @@ def app(tmp_path):
 
 @pytest.fixture
 def client(app):
-    return TestClient(app, raise_server_exceptions=False)
+    return TestClient(app, base_url="http://localhost", raise_server_exceptions=False)
 
 
 def test_health(client):
@@ -64,7 +64,7 @@ def test_unexpected_error_hides_the_details(app, client):
 
 
 def test_start_and_stop(app, tmp_path):
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         assert client.get("/api/health").status_code == 200
         assert (tmp_path / "tracklist-magician.sqlite3").is_file()
         assert list((tmp_path / "tmp").iterdir()) == []

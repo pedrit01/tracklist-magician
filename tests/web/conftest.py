@@ -1,0 +1,91 @@
+import subprocess
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.web.app import create_app
+from src.web.settings import Settings
+from tests.web.fakes import FakeEngine, FakeSource, make_info
+
+
+@pytest.fixture(scope="session")
+def audio(tmp_path_factory):
+    """Cinco minutos de silencio."""
+    path = tmp_path_factory.mktemp("audio") / "audio.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono", "-t", "300", str(path)],
+                   check=True)
+    return path
+
+
+@pytest.fixture
+def fast_clips(monkeypatch):
+    """Sustituye el corte del audio, que ya se prueba aparte."""
+    async def write_clip(audio, position, target):
+        assert audio.is_file()
+        target.write_bytes(b"clip")
+
+    monkeypatch.setattr("src.web.jobs.extract_clip", write_clip)
+
+
+class Api:
+    """La aplicación en marcha, con descarga y motor simulados."""
+
+    def __init__(self, client, source, engine):
+        self.client = client
+        self.source = source
+        self.engine = engine
+        self.services = client.app.state.services
+
+    def in_loop(self, function, *args):
+        """Ejecuta algo donde vive la aplicación: SQLite y asyncio no admiten otro hilo."""
+        async def call():
+            return function(*args)
+        return self.client.portal.call(call)
+
+    def publish(self, external_id="aaaaaaaaaaa", **changes):
+        """Hace que la plataforma conozca una sesión y devuelve su enlace."""
+        info = make_info(external_id, **changes)
+        self.source.infos[info.url] = info
+        return info.url
+
+    def wait(self, job_id):
+        """Espera a que termine un análisis y devuelve su último estado."""
+        async def last():
+            return [snapshot.job async for snapshot in self.services.jobs.follow(job_id)][-1]
+        return self.client.portal.call(last)
+
+    def wait_until_paused(self):
+        self.client.portal.call(self.engine.paused.wait)
+
+    def resume(self):
+        self.engine.pause_at = None
+        self.in_loop(self.engine.gate.set)
+
+    def analyzed_set(self, external_id="aaaaaaaaaaa", **changes):
+        """Crea una sesión y espera a su tracklist."""
+        created = self.client.post("/api/sets", json={"url": self.publish(external_id, **changes)}).json()
+        self.wait(created["job"]["id"])
+        return self.client.get(f"/api/sets/{created['id']}").json()
+
+
+@pytest.fixture
+def start_api(tmp_path, audio, fast_clips):
+    """Arranca la aplicación con la configuración indicada."""
+    open_clients = []
+
+    def start(**settings):
+        source, engine = FakeSource(audio), FakeEngine()
+        app = create_app(Settings(data_dir=tmp_path, **settings), source, {"shazam": engine})
+        client = TestClient(app, base_url="http://localhost")
+        client.__enter__()
+        open_clients.append(client)
+        return Api(client, source, engine)
+
+    yield start
+    for client in open_clients:
+        client.__exit__(None, None, None)
+
+
+@pytest.fixture
+def api(start_api):
+    return start_api()

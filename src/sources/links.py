@@ -14,6 +14,7 @@ from enum import StrEnum
 from typing import Awaitable, Callable, Optional
 from urllib.parse import SplitResult, parse_qs, quote, unquote, urljoin, urlsplit
 
+from src.core.times import format_time
 from src.sources.errors import SourceError
 
 MAX_LINK_LENGTH = 2000
@@ -97,6 +98,15 @@ async def resolve_link(text: str, follow: Optional[FollowRedirect] = None) -> Se
     if isinstance(link, SetLink):
         return link
     raise SourceError("not_found", "El enlace corto redirige demasiadas veces")
+
+
+def link_at(platform: Platform, url: str, position: int) -> str:
+    """Enlace a la sesión en un segundo concreto. Mixcloud no lo permite: va al principio."""
+    if platform is Platform.YOUTUBE:
+        return f"{url}&t={position}s"
+    if platform is Platform.SOUNDCLOUD:
+        return f"{url}#t={format_time(position)}"
+    return url
 
 
 async def follow_redirect(url: str) -> Optional[str]:

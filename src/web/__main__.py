@@ -18,7 +18,9 @@ def main() -> None:
     # Un solo proceso: el estado de los análisis en curso vive en memoria.
     # Dentro del contenedor escucha en todas las interfaces; quien limita el
     # acceso al propio equipo es el puerto publicado en 127.0.0.1.
-    uvicorn.run(create_app(settings), host="0.0.0.0", port=settings.port)
+    # Las páginas que siguen un análisis mantienen su conexión abierta: sin un
+    # límite, el servicio las esperaría y no llegaría a cerrarse.
+    uvicorn.run(create_app(settings), host="0.0.0.0", port=settings.port, timeout_graceful_shutdown=2)
 
 
 if __name__ == "__main__":

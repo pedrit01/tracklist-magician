@@ -11,38 +11,48 @@ from src import __version__
 from src.engines.pacing import PacedEngine
 from src.engines.shazam import ShazamEngine
 from src.sources.downloader import Downloader
+from src.web.archive import Archive
 from src.web.database import Database
+from src.web.engine_catalog import EngineCatalog
 from src.web.errors import add_error_handlers
-from src.web.jobs import AudioSource, JobManager, Recognizer
-from src.web.routes import system
+from src.web.jobs import JobManager, Recognizer
+from src.web.routes import analysis, entries, export, sets, system
+from src.web.security import LocalOnlyMiddleware
+from src.web.services import Services, SetSource
 from src.web.settings import Settings
 from src.web.store import Store
+from src.web.tracklist import TracklistEditor
 
 
-def create_app(settings: Settings, source: Optional[AudioSource] = None,
+def create_app(settings: Settings, source: Optional[SetSource] = None,
                engines: Optional[Mapping[str, Recognizer]] = None) -> FastAPI:
     """Crea la aplicación. Los tests pasan una descarga y unos motores simulados."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         own_engines = _create_engines(settings) if engines is None else {}
+        running_engines = own_engines if engines is None else engines
+        set_source = source or Downloader(settings.temp_dir)
         database = Database(settings.database_path)
-        app.state.store = Store(database)
-        app.state.jobs = JobManager(app.state.store, source or Downloader(settings.temp_dir),
-                                    engines if engines is not None else own_engines, settings.temp_dir)
-        app.state.jobs.start()
+        store = Store(database)
+        jobs = JobManager(store, set_source, running_engines, settings.temp_dir)
+        app.state.services = Services(
+            settings=settings, source=set_source, engines=EngineCatalog(settings, running_engines), store=store,
+            archive=Archive(database), tracklists=TracklistEditor(database), jobs=jobs)
+        jobs.start()
         try:
             yield
         finally:
-            await app.state.jobs.stop()
+            await jobs.stop()
             for engine in own_engines.values():
                 await engine.close()
             database.close()
 
     app = FastAPI(title="Tracklist Magician", version=__version__, lifespan=lifespan)
-    app.state.settings = settings
     add_error_handlers(app)
-    app.include_router(system.router)
+    app.add_middleware(LocalOnlyMiddleware, allowed_hosts=settings.allowed_hosts)
+    for module in (system, analysis, sets, entries, export):
+        app.include_router(module.router)
     return app
 
 

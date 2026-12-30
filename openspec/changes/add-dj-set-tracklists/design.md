@@ -45,10 +45,11 @@ src/
 │   ├── merging.py     → detecciones → canciones y tramos
 │   ├── titles.py      → separar versión, normalizar para comparar y buscar
 │   ├── models.py      → Match, Detection, TracklistEntry
+│   ├── times.py       → escribir los minutos
 │   └── exporters.py   → CSV, XLSX y texto
 ├── engines/       → base.py (interfaz), shazam.py, audd.py, pacing.py
 ├── sources/       → links.py (validar y normalizar), downloader.py (yt-dlp), audio.py (ffmpeg)
-└── web/           → app, settings, store, jobs, routes/, schemas, spa
+└── web/           → app, settings, security, store, archive, tracklist, jobs, engine_catalog, routes/, schemas, spa
 frontend/src/      → api/, hooks/, components/, pages/
 tests/             → core/, engines/, sources/, web/
 ```
@@ -150,13 +151,22 @@ entries   id, set_id, job_id, kind (track | unidentified), position_s, end_s, ar
 | `POST /api/entries/{id}/restore` | restaurar o deshacer |
 | `GET /api/sets/{id}/export` | `format=csv\|xlsx\|txt`, `include_doubtful` |
 
-Los errores tienen la forma `{"code": "...", "message": "..."}`, con el mensaje en español. Si SSE se corta, la interfaz consulta la sesión cada 2 s.
+Los errores tienen la forma `{"code": "...", "message": "..."}`, con el mensaje en español. Un enlace o una sesión que no se pueden analizar dan 422; un fallo de la plataforma, que puede arreglarse solo, 502.
+
+Reglas de la corrección que no están en la especificación:
+
+- Editar una canción la deja como segura. Si pasa a ser otra (cambian artista, título o versión, sin contar tildes ni mayúsculas), pierde el sello, el ISRC, la carátula y el enlace, que eran de la grabación que reconoció el motor. Restaurarla los recupera.
+- "Restaurar" sobre una canción quitada solo deshace el borrado y conserva sus correcciones.
+- Los tramos sin identificar no se quitan ni se confirman: se identifican.
+
+La búsqueda exige que todas las palabras estén en la sesión, o entre la sesión y una misma canción. Así "thunderdome angerfist" encuentra a Angerfist dentro de Thunderdome. Si SSE se corta, la interfaz consulta la sesión cada 2 s.
 
 ### 10. Exportación según el lector de FMH
 
 - `Título` y `Versión` van separados: FMH usa la columna de versión si tiene valor y solo si está vacía mira el final del título.
 - El XLSX empieza con una fila que solo contiene el título de la sesión, porque FMH toma de ahí el nombre de la lista. FMH corta ese texto en ` / `, así que la barra se exporta como ` - `.
 - El CSV no lleva esa fila: FMH usa el nombre del archivo.
+- `Enlace` es la sesión original en el minuto de la canción, o al principio si la plataforma no lo permite.
 - En XLSX, los textos se escriben con tipo cadena. En CSV, los que empiezan por `=`, `+`, `-` o `@` llevan delante un apóstrofo, que FMH elimina al normalizar.
 
 La separación de versión reproduce la idea de `normalize.py` de FMH, con una diferencia: solo separa el paréntesis si contiene una palabra de versión, como pide `tracklists`. Se copia lo necesario en lugar de depender de otro repositorio. Un test usa el lector real de FMH como referencia (tarea 7.4).
