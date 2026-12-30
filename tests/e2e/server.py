@@ -71,7 +71,7 @@ def add_examples(store) -> None:
         _add(store, f"relleno{index:04}", [SONGS[index % 3]] * 2, title=f"Sesión de relleno {index + 1}")
     failed = store.add_set(make_info("fallida0001", 3600, title="Una sesión que no se pudo descargar"))
     job = store.add_job(failed.id, "shazam", Precision.NORMAL)
-    store.stop_job(job.id, JobStatus.FAILED, "not_found", "La sesión no existe o se ha borrado")
+    store.stop_job(job.id, JobStatus.FAILED, "downloader_outdated", "La plataforma ha cambiado. Actualiza la aplicación")
     sequence = [0] * 5 + [1] * 4 + [2] + [3] * 6 + [4] * 6 + [5] * 5 + [3] * 4 + [6] + [7] * 5 + [0] * 3
     _add(store, "ejemplo0001", [SONGS[index] for index in sequence], platform=Platform.SOUNDCLOUD,
          url="https://soundcloud.com/thunderdome/defqon", title="Angerfist @ Defqon.1 Weekend Festival 2019 | RED",

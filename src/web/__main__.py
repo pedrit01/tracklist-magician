@@ -7,12 +7,13 @@ import sys
 import uvicorn
 
 from src.web.app import create_app
-from src.web.settings import SettingsError, load_settings
+from src.web.settings import SettingsError, check_data_dir, load_settings
 
 
 def main() -> None:
     try:
         settings = load_settings()
+        check_data_dir(settings.data_dir)
     except SettingsError as error:
         sys.exit(str(error))
     # Un solo proceso: el estado de los análisis en curso vive en memoria.

@@ -1,0 +1,12 @@
+# Solo entra en el build lo que necesita la imagen.
+*
+!requirements.txt
+!src
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/e2e
+**/__pycache__
+**/*.pyc
+**/.DS_Store
+**/.env*

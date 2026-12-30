@@ -76,10 +76,10 @@ class EngineCatalog:
 
 
 def _audd_problem(settings: Settings, running: Collection[str]) -> Optional[str]:
-    if settings.audd_api_token is None:
-        return "AudD necesita una clave. Ponla en TLM_AUDD_API_TOKEN y reinicia la aplicación"
     if "audd" not in running:
         return "Esta versión de la aplicación todavía no incluye AudD"
+    if settings.audd_api_token is None:
+        return "AudD necesita una clave. Ponla en TLM_AUDD_API_TOKEN y reinicia la aplicación"
     return None
 
 

@@ -65,6 +65,8 @@ docker/e2e.sh              # Playwright + axe against the real app with a script
 docker/e2e.sh tracklist    # a single spec file
 ```
 
+The production image (`Dockerfile`, `docker-compose.yml`) runs as an unprivileged user on a read-only filesystem: only `/data` and `/tmp` are writable. `docker compose up -d --build` serves it on the same port 8001.
+
 To serve the built interface, add `-e TLM_STATIC_DIR=/app/frontend/dist` to the API command.
 
 There is no linter or formatter configured.

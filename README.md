@@ -1,18 +1,121 @@
 # Tracklist Magician
 
-Aplicación web para uso personal que obtiene el tracklist de una sesión de DJ a partir de su enlace de YouTube, SoundCloud o Mixcloud. Está en desarrollo: ya se puede usar desde el navegador, pero falta la imagen definitiva para arrancarla con `docker compose`.
+Aplicación web para uso personal que obtiene el tracklist de una sesión de DJ a partir de su enlace de YouTube, SoundCloud o Mixcloud. Escucha un fragmento cada pocos segundos, reconoce las canciones con Shazam y te deja corregir el resultado y exportarlo a Excel, CSV o texto. Los archivos de Excel y CSV se pueden importar en [fake-music-hunter](https://github.com/pedrit01/fake-music-hunter).
 
-## Arrancar la versión en desarrollo
+## Arrancar
+
+Solo necesitas Docker, con Docker Compose 2.24 o posterior.
+
+```bash
+git clone https://github.com/pedrit01/tracklist-magician.git
+cd tracklist-magician
+docker compose up -d
+```
+
+Abre http://localhost:8001. La primera vez tarda un poco más, porque construye la imagen.
+
+Para pararla, `docker compose down`. Las sesiones se guardan en la carpeta `data/` y siguen ahí al volver a arrancar.
+
+En Linux, si el contenedor no arranca y `docker compose logs` dice que no se puede escribir en la carpeta de datos, haz tuya la carpeta (`sudo chown "$(id -u):$(id -g)" data`) y pon tu usuario en la línea `user:` de `docker-compose.yml`.
+
+## Usar
+
+1. Pega el enlace de una sesión. Verás su título y su duración antes de empezar.
+2. Elige la precisión y analiza. Puedes cerrar la página: el análisis sigue, y las sesiones se analizan de una en una.
+3. Revisa el tracklist. Las canciones que solo se han reconocido una vez salen como dudosas, y los tramos sin reconocer también se ven. Puedes corregir, añadir, confirmar o borrar canciones, y abrir la sesión en su minuto. Mixcloud no permite enlazar a un minuto, así que ahí se abre desde el principio.
+4. Copia el tracklist o expórtalo.
+
+| precisión | un fragmento cada | sesión de 2 horas |
+| --- | --- | --- |
+| Rápida | 60 segundos | unos 40 minutos |
+| Normal | 30 segundos | unos 75 minutos |
+| Exhaustiva | 15 segundos | unas 2 horas y media |
+
+Son tiempos aproximados, y una segunda pasada por los tramos dudosos puede alargarlos. Shazam limita las peticiones, y la aplicación espera cuando se lo pide.
+
+Shazam no reconoce todo. Fallan sobre todo los temas inéditos, los mashups, las canciones con la velocidad muy cambiada y las introducciones, donde a veces da una canción equivocada.
+
+### Llevarlo a fake-music-hunter
+
+Exporta a Excel o CSV y sube el archivo en la pantalla de listas de fake-music-hunter para buscar las canciones en tu biblioteca. Las dos aplicaciones pueden estar en marcha a la vez.
+
+## Configurar
+
+No hace falta configurar nada. Para cambiar algo, crea un archivo `.env` junto a `docker-compose.yml` con las variables que quieras y ejecuta `docker compose up -d`:
+
+```bash
+TLM_MAX_DURATION_HOURS=8
+```
+
+| variable | por defecto | qué hace |
+| --- | --- | --- |
+| `TLM_MAX_DURATION_HOURS` | `6` | Duración máxima de una sesión |
+| `TLM_SHAZAM_MIN_INTERVAL` | `13` | Segundos entre peticiones a Shazam. Con menos, rechaza más |
+| `TLM_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Nombres con los que se puede abrir la aplicación |
+
+Si el puerto 8001 está ocupado, cambia el primer `8001` de la línea `127.0.0.1:8001:8001` de `docker-compose.yml`.
+
+La aplicación no tiene login, así que solo se puede abrir desde el propio equipo. No la publiques en la red.
+
+### AudD
+
+AudD es un servicio de reconocimiento de pago. Aparece en la lista de motores, pero **esta versión todavía no puede usarlo**, aunque tengas una clave.
+
+## Actualizar
+
+Las plataformas cambian a menudo y las descargas pueden dejar de funcionar. Entonces la aplicación te pide que actualices. Haz antes una [copia de seguridad](#copia-de-seguridad) y ejecuta:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+Tus sesiones y correcciones se conservan.
+
+Si no hay una versión nueva de la aplicación, puedes actualizar solo el componente de descarga: en `requirements.txt`, cambia el número de la línea de `yt-dlp` por el de su [última versión](https://pypi.org/project/yt-dlp/) y repite el segundo comando. En http://localhost:8001/api/health se ve la versión en uso.
+
+## Copia de seguridad
+
+Todo está en `data/`. Para la aplicación antes de copiarla, porque los últimos cambios pueden estar aún en archivos auxiliares:
+
+```bash
+docker compose down
+cp -R data data-copia
+docker compose up -d
+```
+
+Para restaurarla, con la aplicación parada, cambia la carpeta `data` por la copia. Para volver a una versión anterior de la aplicación necesitas también una copia hecha con ella.
+
+## Qué se envía y a quién
+
+- **YouTube, SoundCloud y Mixcloud** reciben la petición de la sesión, como al abrirla en el navegador. No se usan tus cuentas ni tus cookies.
+- **Shazam** recibe una huella de cada fragmento, calculada en tu equipo, no el audio.
+- **Las miniaturas y las carátulas** las carga tu navegador desde los servidores de cada plataforma y de Apple.
+
+El audio se descarga en `data/tmp`, se borra al terminar el análisis y no se puede obtener desde la aplicación. Tus tracklists no salen de tu equipo.
+
+## Condiciones de las plataformas
+
+Las condiciones de estas plataformas pueden no permitir la descarga del audio, ni siquiera temporal, y Shazam se usa a través de una interfaz no oficial que puede dejar de funcionar. La aplicación está pensada para uso personal. No entra en contenido privado, de pago o con restricción de edad, ni intenta saltarse los límites. Tú decides si tu uso cumple las condiciones de cada servicio.
+
+## Desarrollo
+
+Todo se ejecuta en Docker:
 
 ```bash
 docker build -f docker/dev.Dockerfile -t tlm-dev .
-docker run --rm -v "$PWD/frontend":/app -v tlm-node-modules:/app/node_modules -w /app node:22-alpine sh -c "npm ci && npm run build"
-docker run --rm -p 127.0.0.1:8001:8001 -e TLM_STATIC_DIR=/app/frontend/dist -v "$PWD":/app:ro -v "$PWD/data":/data tlm-dev python -m src.web
+docker run --rm -v "$PWD":/app tlm-dev pytest
+docker run --rm -v "$PWD/frontend":/app -v tlm-node-modules:/app/node_modules -w /app node:22-alpine sh -c "npm ci && npm test"
+docker/e2e.sh
 ```
 
-Después abre http://localhost:8001. Las sesiones se guardan en `data/`.
+La imagen se puede construir para Apple Silicon y para Intel:
 
-## Comprobación de las plataformas
+```bash
+docker buildx build --platform linux/arm64,linux/amd64 .
+```
+
+### Comprobación de las plataformas
 
 Las plataformas cambian sin avisar. Esta prueba consulta una sesión pública de cada una:
 
@@ -22,7 +125,7 @@ docker run --rm -v "$PWD":/app tlm-dev pytest -m live tests/sources
 
 Última vez que pasaron las tres: 30 de diciembre de 2026, con yt-dlp 2026.12.12.
 
-## Compatibilidad con fake-music-hunter
+### Compatibilidad con fake-music-hunter
 
 Comprueba con el lector real de fake-music-hunter que entiende los archivos exportados. Necesita su repositorio al lado de este, que se monta en solo lectura:
 

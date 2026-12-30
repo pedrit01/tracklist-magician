@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from src.web.settings import SettingsError, load_settings
+from src.web.settings import SettingsError, check_data_dir, load_settings
 
 
 @pytest.fixture(autouse=True)
@@ -63,3 +63,17 @@ def test_token_is_never_shown(monkeypatch):
     with pytest.raises(SettingsError) as error:
         load_settings()
     assert "clave-secreta" not in str(error.value)
+
+
+def test_data_dir_is_created_and_left_empty(tmp_path):
+    folder = tmp_path / "nueva" / "data"
+    check_data_dir(folder)
+    assert list(folder.iterdir()) == []
+
+
+def test_data_dir_that_cannot_be_written(tmp_path):
+    # Un archivo en su lugar falla también como root, que ignora los permisos
+    folder = tmp_path / "data"
+    folder.write_text("")
+    with pytest.raises(SettingsError, match=str(folder)):
+        check_data_dir(folder)

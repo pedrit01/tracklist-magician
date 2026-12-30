@@ -29,6 +29,9 @@ node_modules/
 .DS_Store
 Thumbs.db
 
+# Configuración local, que puede llevar claves
+.env
+
 # Datos locales (bases de datos e historial)
 data/
 

@@ -15,14 +15,21 @@ from tests.web.fakes import song
 SECRET = "clave-secreta"
 
 
-def test_engines_without_audd_key(api):
+def test_engines(api):
     body = api.client.get("/api/engines").json()
     shazam, audd = body["engines"]
     assert (body["default_engine"], body["default_precision"]) == ("shazam", "normal")
     assert shazam["unavailable_reason"] is None and not shazam["is_paid"]
-    assert audd["is_paid"] and "TLM_AUDD_API_TOKEN" in audd["unavailable_reason"]
+    # No se pide una clave que esta versión no puede usar
+    assert audd["is_paid"] and "todavía no incluye AudD" in audd["unavailable_reason"]
     assert [(item["name"], item["interval_seconds"]) for item in body["precisions"]] == [
         ("fast", 60), ("normal", 30), ("thorough", 15)]
+
+
+def test_audd_asks_for_its_key():
+    audd = EngineCatalog(Settings(audd_api_token=None), {"shazam", "audd"}).offers[1]
+    assert "TLM_AUDD_API_TOKEN" in audd.unavailable_reason
+    assert EngineCatalog(Settings(audd_api_token=SECRET), {"shazam", "audd"}).offers[1].unavailable_reason is None
 
 
 def test_the_audd_key_never_leaves(start_api):

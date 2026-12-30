@@ -1,3 +1,6 @@
+import { ApiError } from "../api/client";
+import { UpdateHelp } from "./UpdateHelp";
+
 interface Props {
   error: Error | null;
   onRetry?: () => void;
@@ -9,6 +12,7 @@ export function ErrorMessage({ error, onRetry }: Props) {
   return (
     <div role="alert" className="message message-error">
       <p>{error.message}</p>
+      {error instanceof ApiError && <UpdateHelp errorCode={error.code} />}
       {onRetry && <button type="button" onClick={onRetry}>Reintentar</button>}
     </div>
   );

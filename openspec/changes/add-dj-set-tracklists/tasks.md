@@ -69,11 +69,11 @@ Todos los comandos se ejecutan en Docker. `dev` es la imagen de `docker/dev.Dock
 
 ## 9. Imagen y comprobación final
 
-- [ ] 9.1 Crear el `Dockerfile` por etapas, `docker-compose.yml` y `.dockerignore`; verificar arranque limpio, `healthy`, usuario sin privilegios, puerto solo en `127.0.0.1`, datos conservados al reconstruir y builds para arm64 y amd64
-- [ ] 9.2 Escribir el README: uso, configuración, AudD, actualización, copia de seguridad, qué se envía a cada servicio y condiciones de las plataformas; verificar los comandos desde una copia limpia
+- [x] 9.1 Crear el `Dockerfile` por etapas, `docker-compose.yml` y `.dockerignore`; verificar arranque limpio, `healthy`, usuario sin privilegios, puerto solo en `127.0.0.1`, datos conservados al reconstruir y builds para arm64 y amd64
+- [x] 9.2 Escribir el README: uso, configuración, AudD, actualización, copia de seguridad, qué se envía a cada servicio y condiciones de las plataformas; verificar los comandos desde una copia limpia
 - [ ] 9.3 Analizar tres sesiones reales elegidas con el usuario, una por plataforma y con tracklist conocido; anotar tiempo, aciertos, errores y límites recibidos, y ajustar los intervalos si hace falta
 - [ ] 9.4 Llevar una de esas sesiones a FMH y buscar sus canciones en la biblioteca; verificar que el recorrido completo funciona
-- [ ] 9.5 Actualizar la columna `clone` de `replica/features.csv`; verificar que todas las funciones `must` están en `yes`
+- [x] 9.5 Actualizar la columna `clone` de `replica/features.csv`; verificar que todas las funciones `must` están en `yes`
 
 ## Workflow follow-up
 

@@ -199,6 +199,8 @@ No hay login, así que las barreras son: puerto publicado solo en `127.0.0.1`, l
 | `TLM_AUDD_PRICE_PER_1000` | `5` (dólares) |
 | `TLM_AUDD_MAX_REQUESTS` | `1000` por análisis |
 
+La imagen fija `TLM_DATA_DIR` y `TLM_STATIC_DIR`. El resto se puede cambiar en un archivo `.env`, que `docker-compose.yml` pasa al contenedor si existe. Antes de arrancar se comprueba que se puede escribir en la carpeta de datos.
+
 ### 14. Tests sin red
 
 Los motores y el descargador se inyectan en `create_app(...)`. Los tests usan un motor con guion (una lista de respuestas y errores) y un descargador que genera audio con ffmpeg. Las pruebas contra servicios reales llevan la marca `live`, que no se ejecuta por defecto.

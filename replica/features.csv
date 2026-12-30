@@ -1,16 +1,16 @@
 feature,area,priority,original,clone,notes
-Enviar un enlace de YouTube SoundCloud o Mixcloud,envío,must,yes,no,El original lo reserva a Premium
-Reconocimiento automático de las canciones con su minuto,reconocimiento,must,yes,no,
-Cola con estado de cada sesión,análisis,must,yes,no,
-Archivo de sesiones analizadas,archivo,must,yes,no,Solo las propias
-Buscar sesiones por texto,archivo,must,yes,no,Según Ora DJ: artista evento o canal
-Tramos sin identificar visibles,tracklist,must,yes,no,Visto en la integración de Ora DJ
-Progreso en directo y cancelación,análisis,should,unknown,no,
-Corregir a mano el tracklist,tracklist,should,unknown,no,
-Elegir el motor de reconocimiento,reconocimiento,should,no,no,Diferencia propia
-Copiar y exportar el tracklist,exportación,should,unknown,no,CSV y texto existen en Ora DJ
-Exportar a fake-music-hunter,exportación,must,no,no,Diferencia propia
-Abrir la sesión original en el minuto de la canción,tracklist,should,unknown,no,
+Enviar un enlace de YouTube SoundCloud o Mixcloud,envío,must,yes,yes,El original lo reserva a Premium
+Reconocimiento automático de las canciones con su minuto,reconocimiento,must,yes,yes,
+Cola con estado de cada sesión,análisis,must,yes,yes,
+Archivo de sesiones analizadas,archivo,must,yes,yes,Solo las propias
+Buscar sesiones por texto,archivo,must,yes,yes,Según Ora DJ: artista evento o canal
+Tramos sin identificar visibles,tracklist,must,yes,yes,Visto en la integración de Ora DJ
+Progreso en directo y cancelación,análisis,should,unknown,yes,
+Corregir a mano el tracklist,tracklist,should,unknown,yes,
+Elegir el motor de reconocimiento,reconocimiento,should,no,no,Diferencia propia. El selector existe pero solo funciona Shazam: falta AudD
+Copiar y exportar el tracklist,exportación,should,unknown,yes,CSV y texto existen en Ora DJ
+Exportar a fake-music-hunter,exportación,must,no,yes,Diferencia propia
+Abrir la sesión original en el minuto de la canción,tracklist,should,unknown,yes,
 Reproductor sincronizado,tracklist,could,unknown,skip,Descartado por el usuario en la primera versión
 Playlists propias,playlists,could,yes,skip,Descartado por el usuario en la primera versión
 Ficha de canción y artista,canciones,could,yes,skip,Descartado por el usuario en la primera versión

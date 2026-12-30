@@ -85,6 +85,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/sesiones?estado=failed");
     await page.locator(".sets a").first().click();
     await expect(page.getByRole("heading", { name: "El análisis ha fallado" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Cómo actualizar/ })).toHaveAttribute("href", /#actualizar$/);
     await check();
   });
 }

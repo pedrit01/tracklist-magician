@@ -2,6 +2,7 @@
 Configuración del servicio, leída de variables de entorno TLM_*.
 """
 
+import tempfile
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -71,3 +72,17 @@ def load_settings() -> Settings:
     except ValidationError as error:
         problems = [f"{ENV_PREFIX}{str(item['loc'][0]).upper()}: {item['msg']}" for item in error.errors()]
         raise SettingsError("Configuración no válida. " + "; ".join(problems)) from None
+
+
+def check_data_dir(folder: Path) -> None:
+    """Comprueba que se puede escribir en la carpeta de datos.
+
+    Raises:
+        SettingsError: no se puede. El mensaje indica la carpeta y la causa.
+    """
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        tempfile.TemporaryFile(dir=folder).close()
+    except OSError as error:
+        raise SettingsError(f"No se puede escribir en la carpeta de datos {folder} ({error.strerror}). "
+                            "Revisa los permisos de la carpeta montada en ella") from None

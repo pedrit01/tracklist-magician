@@ -8,6 +8,7 @@ import { JobPanel, jobPercent, phase } from "../components/JobPanel";
 import { SetActions } from "../components/SetActions";
 import { Thumbnail } from "../components/SetList";
 import { Tracklist } from "../components/Tracklist";
+import { UpdateHelp } from "../components/UpdateHelp";
 import { PLATFORM_NAMES, PRECISION_NAMES, count, formatDate, formatDuration } from "../format";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useLiveSet } from "../hooks/useLiveSet";
@@ -85,6 +86,7 @@ function StoppedJob({ set }: { set: SetDetail }) {
     <section className="message message-warning" aria-labelledby="analisis-parado">
       <h2 id="analisis-parado">{job.status === "failed" ? "El análisis ha fallado" : "Has cancelado el análisis"}</h2>
       {job.error_message && <p>{job.error_message}.</p>}
+      <UpdateHelp errorCode={job.error_code} />
       {job.clips_done > 0 && <p>Se conservan {count(job.clips_done, "fragmento", "fragmentos")} de {job.clips_total}.</p>}
       {set.analysis && <p>Debajo sigue el tracklist del análisis anterior.</p>}
       {set.has_edits && <p>Si continúas y termina bien, perderás tus correcciones.</p>}
