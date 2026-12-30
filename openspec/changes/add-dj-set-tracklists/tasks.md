@@ -58,14 +58,14 @@ Todos los comandos se ejecutan en Docker. `dev` es la imagen de `docker/dev.Dock
 
 ## 8. Interfaz
 
-- [ ] 8.1 Crear el proyecto React, TypeScript y Vite con `node_modules` en un volumen de Docker, tokens de color claro y oscuro e identidad propia; verificar que `npm run build` pasa en el contenedor de Node
-- [ ] 8.2 Crear el cliente de la API, los tipos, el seguimiento por SSE con consulta periódica de respaldo y el aviso "Sin conexión"; verificar con tests de los hooks y parando el contenedor
-- [ ] 8.3 Implementar el inicio (enlace, vista previa, opciones, coste y últimas sesiones); verificar los escenarios de envío de `web-ui`
-- [ ] 8.4 Implementar la pantalla de sesión durante el análisis (fase, progreso, cancelar y reintentar); verificar con el motor con guion en estados normal, en espera y fallido
-- [ ] 8.5 Implementar el tracklist (resumen, filas, enlaces al minuto, "Por revisar" y edición en la fila); verificar edición, confirmación, borrado con deshacer y restauración
-- [ ] 8.6 Implementar copiar, exportar, reanalizar y borrar; verificar los avisos de confirmación y el contenido del portapapeles
-- [ ] 8.7 Implementar el archivo con búsqueda, filtros y paginación en la URL; verificar que volver atrás conserva el estado
-- [ ] 8.8 Revisar accesibilidad y tamaños con Playwright y axe en un contenedor; verificar cero fallos graves, recorrido completo con teclado y ausencia de desplazamiento horizontal a 360 px
+- [x] 8.1 Crear el proyecto React, TypeScript y Vite con `node_modules` en un volumen de Docker, tokens de color claro y oscuro e identidad propia; verificar que `npm run build` pasa en el contenedor de Node
+- [x] 8.2 Crear el cliente de la API, los tipos, el seguimiento por SSE con consulta periódica de respaldo y el aviso "Sin conexión"; verificar con tests de los hooks y parando el contenedor
+- [x] 8.3 Implementar el inicio (enlace, vista previa, opciones, coste y últimas sesiones); verificar los escenarios de envío de `web-ui`
+- [x] 8.4 Implementar la pantalla de sesión durante el análisis (fase, progreso, cancelar y reintentar); verificar con el motor con guion en estados normal, en espera y fallido
+- [x] 8.5 Implementar el tracklist (resumen, filas, enlaces al minuto, "Por revisar" y edición en la fila); verificar edición, confirmación, borrado con deshacer y restauración
+- [x] 8.6 Implementar copiar, exportar, reanalizar y borrar; verificar los avisos de confirmación y el contenido del portapapeles
+- [x] 8.7 Implementar el archivo con búsqueda, filtros y paginación en la URL; verificar que volver atrás conserva el estado
+- [x] 8.8 Revisar accesibilidad y tamaños con Playwright y axe en un contenedor; verificar cero fallos graves, recorrido completo con teclado y ausencia de desplazamiento horizontal a 360 px
 
 ## 9. Imagen y comprobación final
 

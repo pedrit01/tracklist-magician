@@ -9,6 +9,9 @@ from src.core.sampling import Precision, first_pass, max_requests
 from src.web.errors import ApiError
 from src.web.settings import Settings
 
+# Medido en una sesión real: Shazam rechaza algunas peticiones y hay que repetirlas
+SHAZAM_SECONDS_PER_REQUEST = 19
+
 
 @dataclass(frozen=True)
 class EngineOffer:
@@ -18,6 +21,8 @@ class EngineOffer:
     # Solo en los de pago
     price_per_1000: Optional[float] = None
     request_limit: Optional[int] = None
+    # Tiempo real por petición, contando las esperas, para estimar cuánto falta
+    seconds_per_request: Optional[float] = None
 
     @property
     def is_paid(self) -> bool:
@@ -42,7 +47,8 @@ class EngineCatalog:
 
     def __init__(self, settings: Settings, running: Collection[str]):
         self.offers = (
-            EngineOffer("shazam", "Shazam"),
+            EngineOffer("shazam", "Shazam",
+                        seconds_per_request=max(SHAZAM_SECONDS_PER_REQUEST, settings.shazam_min_interval)),
             EngineOffer("audd", "AudD", _audd_problem(settings, running),
                         settings.audd_price_per_1000, settings.audd_max_requests),
         )

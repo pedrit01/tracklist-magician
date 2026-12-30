@@ -102,7 +102,7 @@ Cada respuesta se guarda en `clips` en cuanto llega, también las que no reconoc
 
 Función pura `build_entries(clips, duration)`:
 
-1. Ordena por posición y compara las canciones: son la misma si coincide el identificador del motor o `(artista, título, versión)` normalizados.
+1. Ordena por posición y compara las canciones: son la misma si coincide el identificador del motor, o el título y la versión normalizados con algún artista en común. Shazam escribe la misma canción de formas distintas según el disco.
 2. Descarta las detecciones únicas con la misma canción a ambos lados.
 3. Agrupa las consecutivas de la misma canción. Un hueco de 90 s o más corta el grupo.
 4. Calcula minuto, número de detecciones y confianza.
@@ -171,16 +171,26 @@ La búsqueda exige que todas las palabras estén en la sesión, o entre la sesi�
 
 La separación de versión reproduce la idea de `normalize.py` de FMH, con una diferencia: solo separa el paréntesis si contiene una palabra de versión, como pide `tracklists`. Se copia lo necesario en lugar de depender de otro repositorio. Un test usa el lector real de FMH como referencia (tarea 7.4).
 
-### 11. Protección en local
+### 11. Interfaz
+
+- React, TanStack Query y React Router. La búsqueda, los filtros y la página del archivo están en la dirección, así que volver atrás no necesita código propio.
+- `useLiveSet` sigue el progreso por SSE y, si se corta, consulta la sesión cada 2 s. Un aviso general aparece si `/api/health` falla (se consulta cada 10 s, con 5 s de límite).
+- La sesión se dibuja como una tira en la que cada canción ocupa lo que dura. Es un atajo para el ratón: se oculta a los lectores de pantalla porque la lista dice lo mismo.
+- El tiempo estimado sale de los 19 s por petición medidos con Shazam. De AudD no se promete ninguno hasta medirlo.
+- La tipografía (Archivo) va incluida: la página no pide nada a otros servidores, salvo las miniaturas y carátulas, que vienen de cada plataforma. Una política de contenido (CSP) lo garantiza.
+- Las pruebas con navegador usan la aplicación real con un motor simulado (`docker/e2e.sh`).
+
+### 12. Protección en local
 
 No hay login, así que las barreras son: puerto publicado solo en `127.0.0.1`, lista de `Host` permitidos (`TLM_ALLOWED_HOSTS`, por defecto `localhost` y `127.0.0.1`) contra ataques de DNS rebinding, y rechazo de las peticiones que modifican datos si traen un `Origin` distinto. La clave de AudD se guarda como `SecretStr` y un filtro la elimina de los registros.
 
-### 12. Configuración
+### 13. Configuración
 
 | variable | por defecto |
 | --- | --- |
 | `TLM_DATA_DIR` | `/data` |
 | `TLM_PORT` | `8001` |
+| `TLM_STATIC_DIR` | vacío: solo API. La imagen lo apunta a la interfaz compilada |
 | `TLM_ALLOWED_HOSTS` | `localhost,127.0.0.1` |
 | `TLM_MAX_DURATION_HOURS` | `6` |
 | `TLM_SHAZAM_MIN_INTERVAL` | `13` (segundos) |
@@ -189,7 +199,7 @@ No hay login, así que las barreras son: puerto publicado solo en `127.0.0.1`, l
 | `TLM_AUDD_PRICE_PER_1000` | `5` (dólares) |
 | `TLM_AUDD_MAX_REQUESTS` | `1000` por análisis |
 
-### 13. Tests sin red
+### 14. Tests sin red
 
 Los motores y el descargador se inyectan en `create_app(...)`. Los tests usan un motor con guion (una lista de respuestas y errores) y un descargador que genera audio con ffmpeg. Las pruebas contra servicios reales llevan la marca `live`, que no se ejecuta por defecto.
 

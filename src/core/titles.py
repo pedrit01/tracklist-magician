@@ -11,8 +11,14 @@ _VERSION_WORDS = {
     "remaster", "remastered", "extended", "instrumental", "acapella", "reprise", "mashup", "flip",
 }
 
+# Marca que ponen las tiendas a las pistas de un disco mezclado: es la misma grabación
+_MIXED_MARK = "mixed"
+
 # Último grupo entre paréntesis o corchetes: "Heroes (DJ Juanma Remix)"
 _TRAILING_GROUP = re.compile(r"\s*(?:\(([^()]*)\)|\[([^\[\]]*)\])\s*$")
+
+# Lo que separa a varios artistas
+_ARTIST_SEPARATORS = re.compile(r"[,;&/]|\b(?:and|feat|ft|featuring|vs|versus|presents|pres|with|x)\b", re.IGNORECASE)
 
 # Se quitan sin dejar espacio: "Don't" → "dont"
 _APOSTROPHES = re.compile(r"[’'´`‘]")
@@ -39,15 +45,18 @@ def split_version(title: str) -> tuple[str, str]:
 
     "Heroes (DJ Juanma Remix)" → ("Heroes", "DJ Juanma Remix"). Un paréntesis
     que no es una versión se queda en el título: "Raise Cain (Anthem 2007)".
+    La marca "[Mixed]" se descarta.
     """
     remaining = title.strip()
     versions: list[str] = []
     while match := _TRAILING_GROUP.search(remaining):
         text = (match.group(1) or match.group(2) or "").strip()
         # Un título que es solo un paréntesis no puede quedarse vacío
-        if match.start() == 0 or not _is_version(text):
+        is_mark = normalize(text) == _MIXED_MARK
+        if match.start() == 0 or not (is_mark or _is_version(text)):
             break
-        versions.insert(0, text)
+        if not is_mark:
+            versions.insert(0, text)
         remaining = remaining[:match.start()]
     return remaining, " ".join(versions)
 
@@ -55,6 +64,12 @@ def split_version(title: str) -> tuple[str, str]:
 def song_key(artist: str, title: str, version: str) -> tuple[str, str, str]:
     """Clave para saber si dos textos nombran la misma canción."""
     return _comparable(artist), _comparable(title), _comparable(version)
+
+
+def artist_names(artist: str) -> frozenset[str]:
+    """Cada artista por separado, normalizado: "Fred again.. & Delilah" → {"fred again", "delilah"}."""
+    names = (normalize(name) for name in _ARTIST_SEPARATORS.split(artist))
+    return frozenset(name for name in names if name)
 
 
 def _is_version(text: str) -> bool:

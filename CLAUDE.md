@@ -54,6 +54,19 @@ docker run --rm -v "$PWD":/app tlm-dev pytest -m live     # real services over t
 docker run --rm -p 127.0.0.1:8001:8001 -v "$PWD":/app tlm-dev python -m src.web
 ```
 
+Frontend (`frontend/`, React + TypeScript + Vite). `node_modules` lives in the `tlm-node-modules` Docker volume, never on the host:
+
+```bash
+docker run --rm -v "$PWD/frontend":/app -v tlm-node-modules:/app/node_modules -w /app node:22-alpine npm ci
+docker run --rm -v "$PWD/frontend":/app -v tlm-node-modules:/app/node_modules -w /app node:22-alpine npm run build   # tsc + vite → frontend/dist
+docker run --rm -v "$PWD/frontend":/app -v tlm-node-modules:/app/node_modules -w /app node:22-alpine npm test        # vitest
+
+docker/e2e.sh              # Playwright + axe against the real app with a scripted engine
+docker/e2e.sh tracklist    # a single spec file
+```
+
+To serve the built interface, add `-e TLM_STATIC_DIR=/app/frontend/dist` to the API command.
+
 There is no linter or formatter configured.
 
 ## Architecture
@@ -61,5 +74,6 @@ There is no linter or formatter configured.
 - `src/core/` is pure logic (sampling, merging, titles, export). It must not import other project packages, the network, FastAPI or SQLite; `tests/core/test_isolation.py` enforces it.
 - `src/engines/` holds the recognition engines behind one interface, and `src/sources/` validates links and gets the audio.
 - `src/web/` is the FastAPI service. `create_app(settings)` builds the app and `python -m src.web` starts it with a single process, because running jobs live in memory.
+- `frontend/src/api/types.ts` mirrors `src/web/schemas.py` by hand: change both together. `useLiveSet` follows a running job over SSE and falls back to polling.
 - Settings are `TLM_*` environment variables (`web/settings.py`). Error messages name the variable but never its value, so the AudD token can't reach the logs.
 - Every API error is `{"code", "message"}` with the message in Spanish. Raise `ApiError` for expected ones (`web/errors.py`).

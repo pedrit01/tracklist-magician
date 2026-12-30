@@ -69,6 +69,19 @@ def test_same_text_with_different_ids():
     assert entry.detections == 2
 
 
+def test_same_title_with_an_artist_in_common():
+    [entry] = build_entries([Clip(0, Match("Fred again.. & Delilah Montagu", "Delilah (pull me out of this)", "1")),
+                             Clip(30, Match("Fred again..", "Delilah (pull me out of this) [Mixed]", "2"))], 60)
+    assert (entry.title, entry.version, entry.detections) == ("Delilah (pull me out of this)", "", 2)
+    assert entry.match.artist == "Fred again.. & Delilah Montagu"
+
+
+@pytest.mark.parametrize("artist, title", [("Otra", "Heroes"), ("Bossma 7", "Heroes (VIP)"), ("Bossma", "Heroes")])
+def test_similar_songs_are_not_joined(artist, title):
+    entries = build_entries([Clip(0, Match("Bossma 7 & Alguien", "Heroes")), Clip(30, Match(artist, title))], 60)
+    assert len(entries) == 2
+
+
 def test_clips_can_arrive_in_any_order():
     ordered = clips("AA-BBC")
     assert build_entries(reversed(ordered), 180) == build_entries(ordered, 180)

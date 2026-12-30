@@ -24,6 +24,10 @@ Desde el inicio, el usuario SHALL poder pegar un enlace, ver la sesión y lanzar
 - **WHEN** el usuario pega un enlace válido
 - **THEN** la vista previa aparece sin más acciones y basta con pulsar "Analizar"
 
+#### Scenario: Duración estimada
+- **WHEN** se conoce el ritmo del motor elegido
+- **THEN** antes de lanzar el análisis se indica cuánto tardará aproximadamente, y durante el análisis, cuánto falta
+
 #### Scenario: Enlace no válido
 - **WHEN** el enlace no se admite
 - **THEN** el motivo aparece junto al campo y el texto escrito se conserva

@@ -1,6 +1,6 @@
 import pytest
 
-from src.core.titles import normalize, song_key, split_version
+from src.core.titles import artist_names, normalize, song_key, split_version
 
 
 @pytest.mark.parametrize("title, expected", [
@@ -49,3 +49,19 @@ def test_song_key_tells_songs_apart(other):
 def test_titles_without_letters_are_not_the_same_song():
     assert song_key("A", "???", "") != song_key("A", "!!!", "")
     assert song_key("A", "夜", "") != song_key("A", "朝", "")
+
+
+@pytest.mark.parametrize("title, expected", [
+    ("Delilah (pull me out of this) [Mixed]", ("Delilah (pull me out of this)", "")),
+    ("Heroes (DJ Juanma Remix) (Mixed)", ("Heroes", "DJ Juanma Remix")),
+    ("Mixed", ("Mixed", "")), ("[Mixed]", ("[Mixed]", "")), ("Uno (Mixed Feelings)", ("Uno (Mixed Feelings)", "")),
+])
+def test_mixed_mark_is_dropped(title, expected):
+    assert split_version(title) == expected
+
+
+@pytest.mark.parametrize("artist, names", [
+    ("Fred again.. & Delilah Montagu", {"fred again", "delilah montagu"}),
+    ("A, B feat. C vs D x E", {"a", "b", "c", "d", "e"}), ("Max Andersen", {"max andersen"}), ("", set())])
+def test_artist_names(artist, names):
+    assert artist_names(artist) == names

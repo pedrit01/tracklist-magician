@@ -20,6 +20,7 @@ from src.web.routes import analysis, entries, export, sets, system
 from src.web.security import LocalOnlyMiddleware
 from src.web.services import Services, SetSource
 from src.web.settings import Settings
+from src.web.spa import mount_spa
 from src.web.store import Store
 from src.web.tracklist import TracklistEditor
 
@@ -53,6 +54,8 @@ def create_app(settings: Settings, source: Optional[SetSource] = None,
     app.add_middleware(LocalOnlyMiddleware, allowed_hosts=settings.allowed_hosts)
     for module in (system, analysis, sets, entries, export):
         app.include_router(module.router)
+    if settings.static_dir:
+        mount_spa(app, settings.static_dir)   # la última: responde a cualquier ruta
     return app
 
 

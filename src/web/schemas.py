@@ -68,6 +68,7 @@ class EngineOut(Schema):
     unavailable_reason: Optional[str]
     price_per_1000: Optional[float]
     request_limit: Optional[int]
+    seconds_per_request: Optional[float]
 
 
 class PrecisionOut(BaseModel):

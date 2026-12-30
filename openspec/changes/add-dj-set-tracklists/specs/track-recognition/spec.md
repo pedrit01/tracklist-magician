@@ -81,7 +81,7 @@ Un fragmento que el motor no reconoce y uno que no se ha podido consultar MUST t
 - **THEN** el análisis falla en el primer rechazo, sin más peticiones, e indica que hay que revisar la clave
 
 ### Requirement: Unir detecciones de la misma canción
-Las detecciones de una misma canción SHALL formar una sola entrada cuando entre ellas no haya otra canción confirmada ni un tramo sin identificar. Dos detecciones son de la misma canción si coincide su identificador en el motor, o bien el artista, el título y la versión sin distinguir mayúsculas, tildes ni signos.
+Las detecciones de una misma canción SHALL formar una sola entrada cuando entre ellas no haya otra canción confirmada ni un tramo sin identificar. Dos detecciones son de la misma canción si coincide su identificador en el motor, o bien el título y la versión, con al menos un artista en común, sin distinguir mayúsculas, tildes ni signos. La marca `[Mixed]` del final de un título SHALL ignorarse.
 
 #### Scenario: Canción larga
 - **WHEN** ocho fragmentos seguidos devuelven la misma canción
@@ -98,6 +98,14 @@ Las detecciones de una misma canción SHALL formar una sola entrada cuando entre
 #### Scenario: Misma canción con dos identificadores
 - **WHEN** el motor devuelve "Bossma 7 - Heroes" en dos fragmentos seguidos con identificadores distintos
 - **THEN** hay una sola entrada con dos detecciones
+
+#### Scenario: Mismo título con otros artistas
+- **WHEN** el motor devuelve "Fred again.. & Delilah Montagu - Delilah" y en el fragmento siguiente "Fred again.. - Delilah [Mixed]"
+- **THEN** hay una sola entrada, sin la marca `[Mixed]`
+
+#### Scenario: Mismo título sin artistas en común
+- **WHEN** se detecta "Bossma 7 - Heroes" y después "David Bowie - Heroes"
+- **THEN** son dos entradas distintas
 
 #### Scenario: Versiones distintas
 - **WHEN** se detecta "Heroes" y después "Heroes (DJ Juanma Remix)"

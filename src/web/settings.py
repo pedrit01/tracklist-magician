@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, env_ignore_empty=True)
 
     data_dir: Path = Path("/data")
+    # Interfaz compilada. Sin ella solo se sirve la API
+    static_dir: Optional[Path] = None
     port: int = Field(default=8001, ge=1, le=65535)
     # Nombres con los que se puede abrir la aplicación, separados por comas
     allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ("localhost", "127.0.0.1")

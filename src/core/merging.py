@@ -8,7 +8,7 @@ from typing import Iterable
 
 from src.core.models import Clip, Confidence, EntryKind, Match, TracklistEntry
 from src.core.sampling import CLIP_SECONDS
-from src.core.titles import song_key, split_version
+from src.core.titles import artist_names, song_key, split_version
 
 # A partir de este tiempo sin reconocer nada se muestra un tramo sin identificar
 GAP_SECONDS = 90
@@ -21,15 +21,17 @@ class _Detection:
     position: int
     match: Match
     key: tuple[str, str, str]   # artista, título y versión normalizados
+    artists: frozenset[str]
 
     def is_same_song(self, other: "_Detection") -> bool:
-        """Basta con el identificador o con el texto.
+        """Basta con el identificador, o con el mismo título y algún artista en común.
 
         El motor puede tener la misma canción con dos identificadores, uno por
-        cada disco en el que ha salido.
+        cada disco en el que ha salido, y no siempre con los mismos artistas.
         """
         same_id = self.match.track_id is not None and self.match.track_id == other.match.track_id
-        return same_id or self.key == other.key
+        same_title = self.key[1:] == other.key[1:]
+        return same_id or self.key == other.key or (same_title and not self.artists.isdisjoint(other.artists))
 
 
 @dataclass
@@ -64,7 +66,7 @@ def build_entries(clips: Iterable[Clip], duration: float) -> list[TracklistEntry
 
 def _detections(clips: Iterable[Clip]) -> list[_Detection]:
     recognized = [clip for clip in clips if clip.match]
-    return [_Detection(clip.position, clip.match, _key(clip.match))
+    return [_Detection(clip.position, clip.match, _key(clip.match), artist_names(clip.match.artist))
             for clip in sorted(recognized, key=lambda clip: clip.position)]
 
 
