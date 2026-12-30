@@ -40,6 +40,15 @@ class Confidence(StrEnum):
     DOUBTFUL = "doubtful"
 
 
+class ListStatus(StrEnum):
+    """Relación de una canción con el tracklist que publica el autor."""
+
+    LISTED = "listed"
+    UNLISTED = "unlisted"
+    PROPOSED = "proposed"                # está en la lista, pero el motor no la ha reconocido
+    PROPOSED_NEARBY = "proposed_nearby"  # igual, y además su minuto es aproximado
+
+
 @dataclass(frozen=True)
 class TracklistEntry:
     """Una canción o un tramo sin identificar."""
@@ -53,3 +62,5 @@ class TracklistEntry:
     detections: int = 0
     confidence: Optional[Confidence] = None
     match: Optional[Match] = None
+    # Sin lista del autor, o si no encaja, queda en None
+    list_status: Optional[ListStatus] = None

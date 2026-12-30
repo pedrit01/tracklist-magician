@@ -73,7 +73,7 @@ There is no linter or formatter configured.
 
 ## Architecture
 
-- `src/core/` is pure logic (sampling, merging, titles, export). It must not import other project packages, the network, FastAPI or SQLite; `tests/core/test_isolation.py` enforces it.
+- `src/core/` is pure logic (sampling, merging, titles, the tracklist published in the description, export). It must not import other project packages, the network, FastAPI or SQLite; `tests/core/test_isolation.py` enforces it.
 - `src/engines/` holds the recognition engines behind one interface, and `src/sources/` validates links and gets the audio.
 - `src/web/` is the FastAPI service. `create_app(settings)` builds the app and `python -m src.web` starts it with a single process, because running jobs live in memory.
 - `frontend/src/api/types.ts` mirrors `src/web/schemas.py` by hand: change both together. `useLiveSet` follows a running job over SSE and falls back to polling.

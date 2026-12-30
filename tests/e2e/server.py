@@ -40,6 +40,14 @@ SONGS = [
 ]
 
 
+# Sin "Magnet", que se reconoce, y con una que no se reconoce
+PUBLISHED = """Tracklist:
+Bossma 7 - Heroes
+Angerfist - Raise Cain
+DJ Invitado - Inédita
+Tha Playah - Weird Shit"""
+
+
 class ScriptedEngine:
     is_paid = True      # una petición por fragmento: el guion las cuenta
 
@@ -63,7 +71,8 @@ class ScriptedSource(FakeSource):
         external_id = link.url.split("=")[-1]
         if external_id.startswith("private"):
             raise SourceError("private", "La sesión es privada")
-        return make_info(external_id, DURATION, title=f"Thunderdome 2019: la noche {external_id}",
+        description = PUBLISHED if external_id.startswith("lista") else ""
+        return make_info(external_id, DURATION, description=description, title=f"Thunderdome 2019: la noche {external_id}",
                          channel="Thunderdome")
 
 

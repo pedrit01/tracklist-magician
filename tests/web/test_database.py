@@ -59,3 +59,16 @@ def test_a_transaction_is_all_or_nothing(tmp_path):
                                                     search_text) VALUES ('youtube', '1', 'u', 't', 'c', 1, 'x', 's')""")
             1 / 0
     assert database.query("SELECT * FROM sets") == []
+
+
+def test_updating_the_first_version_keeps_its_data(tmp_path):
+    old = Database(tmp_path / "a.sqlite3", MIGRATIONS[:1])
+    with old.transaction() as connection:
+        connection.execute("""INSERT INTO sets (platform, external_id, url, title, channel, duration, created_at,
+                                                search_text) VALUES ('youtube', '1', 'u', 't', 'c', 1, 'x', 's')""")
+        connection.execute("""INSERT INTO entries (set_id, kind, position, end_position, title, search_text)
+                              VALUES (1, 'track', 0, 1, 'Mía', 'mia')""")
+    old.close()
+    updated = Database(tmp_path / "a.sqlite3")
+    assert tuple(updated.query_one("SELECT title, description FROM sets")) == ("t", None)
+    assert tuple(updated.query_one("SELECT title, list_status FROM entries")) == ("Mía", None)

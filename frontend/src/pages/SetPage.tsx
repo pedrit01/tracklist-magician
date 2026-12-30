@@ -68,6 +68,9 @@ function SetHeader({ set, engine }: { set: SetDetail; engine?: Engine }) {
             precisión {PRECISION_NAMES[analysis.precision].toLowerCase()}.
           </p>
         )}
+        {set.published_count > 0 && (
+          <p>El autor publica un tracklist de {set.published_count} canciones, que se compara con lo reconocido.</p>
+        )}
       </div>
     </header>
   );

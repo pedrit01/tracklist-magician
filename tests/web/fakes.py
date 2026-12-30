@@ -12,7 +12,8 @@ from src.sources.links import Platform, SetLink
 
 def make_info(external_id: str = "1", duration: float = 300, **changes) -> SetInfo:
     values = dict(platform=Platform.YOUTUBE, external_id=external_id, url=f"https://www.youtube.com/watch?v={external_id}",
-                  title=f"Sesión {external_id}", channel="Canal", duration=duration)
+                  title=f"Sesión {external_id}", channel="Canal", duration=duration,
+                  description="")
     return SetInfo(**{**values, **changes})
 
 
@@ -30,10 +31,11 @@ class FakeSource:
         self.downloads: list[str] = []
         # Lo que sabe la plataforma de cada enlace, por su URL
         self.infos: dict[str, SetInfo] = {}
+        self.info_error: Optional[Exception] = None
 
     async def fetch_info(self, link: SetLink) -> SetInfo:
-        if self.error:
-            raise self.error
+        if self.error or self.info_error:
+            raise self.error or self.info_error
         return self.infos[link.url]
 
     async def download(self, info: SetInfo, folder: Path, on_progress: Callable[[float], None]) -> Path:

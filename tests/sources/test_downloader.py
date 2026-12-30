@@ -45,7 +45,8 @@ def is_alive(pid):
 
 def test_fetch_info(downloader):
     info = asyncio.run(downloader("info").fetch_info(LINK))
-    assert info == make_info(duration=3600.5, thumbnail_url="https://i/1.jpg", audio_bytes=1000)
+    assert info == make_info(duration=3600.5, thumbnail_url="https://i/1.jpg", audio_bytes=1000,
+                             description="A - B")
 
 
 def test_the_link_cannot_be_read_as_an_option(downloader, record):

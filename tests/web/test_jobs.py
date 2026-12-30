@@ -234,6 +234,47 @@ def test_paid_engines_ask_once_for_each_clip(run):
     run(test)
 
 
+# --- Tracklist del autor -----------------------------------------------------------------------
+
+LISTING = "Artista A - A\nOtro - Falta\nArtista C - C"
+
+
+def with_gap(index):
+    return song("A") if index < 3 else song("C") if index in (8, 9) else None
+
+
+def test_the_published_tracklist_completes_the_result(run):
+    async def test(bench):
+        bench.engine.answer = with_gap
+        set_id = bench.add_set(description=LISTING)
+        await bench.analyze(set_id)
+        assert [(row["title"], row["list_status"]) for row in bench.store.list_entries(set_id)] == [
+            ("A", "listed"), ("Falta", "proposed_nearby"), ("C", "listed")]
+    run(test)
+
+
+def test_old_sets_ask_for_their_description(run):
+    async def test(bench):
+        bench.engine.answer = with_gap
+        info = make_info(description=LISTING)
+        bench.source.infos[info.url] = info
+        set_id = bench.add_set(description=None)
+        await bench.analyze(set_id)
+        assert "Falta" in bench.tracks(set_id)
+        assert bench.store.get_set(set_id).info.description == LISTING
+    run(test)
+
+
+def test_the_analysis_goes_on_without_the_description(run):
+    async def test(bench):
+        bench.source.info_error = SourceError("unreachable", "No responde")
+        set_id = bench.add_set(description=None)
+        assert (await bench.analyze(set_id)).status is JobStatus.COMPLETED
+        assert bench.tracks(set_id) == "A"
+        assert bench.store.get_set(set_id).info.description is None     # se intentará la próxima vez
+    run(test)
+
+
 # --- Fallos -----------------------------------------------------------------------------------
 
 def test_download_failure(run):

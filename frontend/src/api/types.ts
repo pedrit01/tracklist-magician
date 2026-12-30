@@ -77,6 +77,8 @@ export interface Entry {
   isrc: string | null;
   artwork_url: string | null;
   link: string | null;
+  /** Relación con el tracklist del autor. Null si no hay o no encaja. */
+  list_status: "listed" | "unlisted" | "proposed" | "proposed_nearby" | null;
   edited: boolean;
   confirmed: boolean;
   can_restore: boolean;
@@ -90,6 +92,7 @@ export interface SetDetail extends SetInfo {
   has_edits: boolean;
   track_count: number;
   identified_percent: number | null;
+  published_count: number;
   entries: Entry[];
 }
 

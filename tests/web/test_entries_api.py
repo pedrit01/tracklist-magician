@@ -196,3 +196,40 @@ def test_no_songs_without_a_tracklist(api):
     api.client.post(f"/api/jobs/{created['job']['id']}/cancel")
     response = api.client.post(f"/api/sets/{created['id']}/entries", json={"position": 1, "title": "x"})
     assert (response.status_code, response.json()["code"]) == (409, "no_tracklist")
+
+
+# --- Tracklist del autor -------------------------------------------------------------------
+
+@pytest.fixture
+def published(api):
+    """A está en la lista, Falta no se ha reconocido y B no está en la lista."""
+    api.engine.answer = lambda index: A if index < 4 else B if index == 9 else None
+    return api.analyzed_set(description="0:00 Bossma 7 - Heroes\n2:30 X - Falta (Y Remix)\n4:00 Z - Otra")
+
+
+def test_relation_with_the_published_tracklist(published):
+    assert published["published_count"] == 3
+    assert [(entry["title"], entry["position"], entry["list_status"]) for entry in published["entries"]] == [
+        ("Heroes", 0, "listed"), ("Falta", 150, "proposed"), ("Otra", 240, "proposed"), ("Final", LAST, "unlisted")]
+    proposal = published["entries"][1]
+    assert (proposal["version"], proposal["confidence"], proposal["detections"]) == ("Y Remix", "doubtful", 0)
+
+
+def test_without_a_published_tracklist(tracklist):
+    detail = tracklist.detail()
+    assert detail["published_count"] == 0
+    assert {entry["list_status"] for entry in detail["entries"]} == {None}
+
+
+def test_editing_a_proposal_forgets_the_list_until_it_is_restored(api, published):
+    proposal = published["entries"][1]
+    edited = api.client.patch(f"/api/entries/{proposal['id']}", json={"title": "Mía"}).json()
+    assert (edited["list_status"], edited["edited"]) == (None, True)
+    assert api.client.post(f"/api/entries/{proposal['id']}/restore").json() == proposal
+
+
+def test_proposals_are_exported_only_with_the_doubtful_songs(api, published):
+    export = lambda doubtful: api.client.get(f"/api/sets/{published['id']}/export",
+                                             params={"format": "txt", "include_doubtful": doubtful}).text
+    assert "02:30 X - Falta (Y Remix)" in export(True)
+    assert "Falta" not in export(False)

@@ -15,17 +15,17 @@ from src.web.archive import Archive
 from src.web.database import Database
 from src.web.engine_catalog import EngineCatalog
 from src.web.errors import add_error_handlers
-from src.web.jobs import JobManager, Recognizer
+from src.web.jobs import AudioSource, JobManager, Recognizer
 from src.web.routes import analysis, entries, export, sets, system
 from src.web.security import LocalOnlyMiddleware
-from src.web.services import Services, SetSource
+from src.web.services import Services
 from src.web.settings import Settings
 from src.web.spa import mount_spa
 from src.web.store import Store
 from src.web.tracklist import TracklistEditor
 
 
-def create_app(settings: Settings, source: Optional[SetSource] = None,
+def create_app(settings: Settings, source: Optional[AudioSource] = None,
                engines: Optional[Mapping[str, Recognizer]] = None) -> FastAPI:
     """Crea la aplicación. Los tests pasan una descarga y unos motores simulados."""
 

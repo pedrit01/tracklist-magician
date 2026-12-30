@@ -12,8 +12,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import AsyncIterator, Callable, Iterable, Mapping, Optional, Protocol
 
+from src.core.combining import combine
 from src.core.merging import build_entries, is_same_song
 from src.core.models import Clip, EntryKind, Match, TracklistEntry
+from src.core.published import read_published
 from src.core.sampling import ORIGINAL_SPEED, Precision, first_pass, second_pass, speeds_from
 from src.core.titles import is_dj_set
 from src.engines.base import EngineAuthError, EngineRateLimited, EngineUnavailable
@@ -21,6 +23,7 @@ from src.engines.pacing import WaitListener
 from src.sources.audio import check_complete, extract_clip, read_duration
 from src.sources.downloader import SetInfo
 from src.sources.errors import SourceError
+from src.sources.links import SetLink
 from src.web.errors import ApiError
 from src.web.store import JobStatus, Store, StoredJob
 
@@ -33,6 +36,8 @@ FAILURES_WITHOUT_ANSWER = 3
 
 
 class AudioSource(Protocol):
+    async def fetch_info(self, link: SetLink) -> SetInfo: ...
+
     async def download(self, info: SetInfo, folder: Path, on_progress: Callable[[float], None]) -> Path: ...
 
 
@@ -222,6 +227,7 @@ class JobManager:
         info = self._store.get_set(job.set_id).info
         self._store.start_download(job.id)
         self._publish()
+        description = await self._description(job.set_id, info)
         audio = await self._source.download(
             info, folder, lambda fraction: self._update_live(download_percent=int(fraction * 100)))
         real_duration = await read_duration(audio)
@@ -241,7 +247,19 @@ class JobManager:
         second = second_pass(first, entries)
         await self._recognize(job, audio, second, info.duration, len(first) + len(second), tally,
                               try_speeds=False)
-        return build_entries(self._store.answered_clips(job.id).values(), info.duration)
+        entries = build_entries(self._store.answered_clips(job.id).values(), info.duration)
+        return combine(entries, read_published(description, info.duration), info.duration)
+
+    async def _description(self, set_id: int, info: SetInfo) -> str:
+        """Descripción de la sesión. Las que se guardaron sin ella se consultan ahora."""
+        if info.description is not None:
+            return info.description
+        try:
+            fetched = await self._source.fetch_info(SetLink(info.platform, info.url))
+        except SourceError:
+            return ""       # solo es una ayuda: el análisis puede seguir sin ella
+        self._store.save_description(set_id, fetched.description or "")
+        return fetched.description or ""
 
     async def _recognize(self, job: StoredJob, audio: Path, positions: Iterable[int], duration: float,
                          total: int, tally: _Tally, try_speeds: bool) -> None:

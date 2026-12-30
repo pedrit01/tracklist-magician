@@ -205,6 +205,7 @@ legend { padding: 0; font-weight: 620; }
 .song-title { font-weight: 640; }
 .version { font-weight: 420; }
 .recording { color: var(--muted); font-size: 0.85rem; }
+.list-note { color: var(--doubt-text); font-size: 0.85rem; }
 .state { display: flex; white-space: nowrap; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.925rem; }
 .entry-sure .icon, .entry-confirmed .icon { color: var(--accent); }
 .entry-edited .state { color: var(--edited); }

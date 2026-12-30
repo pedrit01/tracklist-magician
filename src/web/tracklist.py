@@ -67,7 +67,7 @@ class TracklistEditor:
         values = {
             "kind": EntryKind.TRACK, "artist": after[0], "title": after[1], "version": after[2],
             "position": position, "end_position": max(position, entry["end_position"]),
-            "confidence": Confidence.SURE, "edited": 1, "search_text": normalize(" ".join(after)),
+            "confidence": Confidence.SURE, "edited": 1, "list_status": None, "search_text": normalize(" ".join(after)),
         }
         if song_key(*after) != song_key(*before):
             values |= dict.fromkeys(_RECORDING_FIELDS)

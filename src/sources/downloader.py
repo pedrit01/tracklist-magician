@@ -20,6 +20,8 @@ from src.sources.process import running
 
 INFO_TIMEOUT_SECONDS = 30
 MAX_AUDIO_KBPS = 192
+# Ninguna plataforma admite descripciones más largas
+MAX_DESCRIPTION_LENGTH = 20_000
 # Espacio libre que se deja además del audio
 FREE_SPACE_MARGIN_BYTES = 200 * 1024 * 1024
 
@@ -70,6 +72,8 @@ class SetInfo:
     duration: float                 # segundos
     thumbnail_url: Optional[str] = None
     audio_bytes: Optional[int] = None   # tamaño que anuncia la plataforma
+    # Puede traer el tracklist. None: no se ha consultado
+    description: Optional[str] = None
 
 
 class Downloader:
@@ -164,6 +168,7 @@ def _read_info(link: SetLink, output: bytes) -> SetInfo:
             duration=float(data["duration"]),
             thumbnail_url=data.get("thumbnail"),
             audio_bytes=data.get("filesize") or data.get("filesize_approx"),
+            description=(data.get("description") or "")[:MAX_DESCRIPTION_LENGTH],
         )
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise SourceError(*_OUTDATED) from error

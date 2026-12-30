@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
 
-import { analyzed, rows } from "./helpers";
+import { analyze, analyzed, expectAccessible, expectNoSideScroll, newLink, rows, setEngine } from "./helpers";
 
 test.beforeEach(async ({ page }) => analyzed(page));
 
@@ -109,4 +109,25 @@ test("borrar la sesión", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Esta sesión no existe" })).toBeVisible();
   await page.getByRole("link", { name: "Ver todas las sesiones" }).click();
   await expect(page).toHaveURL(/\/sesiones$/);
+});
+
+test("el tracklist que publica el autor", async ({ page }) => {
+  await setEngine(page, "fast");
+  await analyze(page, newLink("lista"));
+  await expect(page.getByText("El autor publica un tracklist de 4 canciones")).toBeVisible();
+  await expect(rows(page).filter({ hasText: "Magnet" })).toContainText("No está en la lista del autor");
+  await expect(rows(page).filter({ hasText: "Heroes" })).not.toContainText("lista del autor");
+
+  const proposal = rows(page).filter({ hasText: "Inédita" });
+  await expect(proposal).toContainText("De la lista del autor, sin reconocer. Minuto aproximado");
+  await expect(proposal).toContainText("Dudosa");
+  await expect(proposal).toContainText("05:12");      // donde no se reconoció nada
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expectAccessible(page);
+    await expectNoSideScroll(page);
+  }
+  await proposal.getByRole("button", { name: /^Confirmar / }).click();
+  await expect(proposal).toContainText("Confirmada");
 });

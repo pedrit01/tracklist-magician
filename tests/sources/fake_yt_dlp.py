@@ -18,7 +18,7 @@ def output_file() -> Path:
 
 if mode == "info":
     print(json.dumps({"id": 123, "title": "Sesión", "uploader": "Canal", "duration": 3600.5,
-                      "thumbnail": "https://i/1.jpg", "filesize_approx": 1000}))
+                      "thumbnail": "https://i/1.jpg", "filesize_approx": 1000, "description": "A - B"}))
 elif mode == "live":
     print(json.dumps({"id": "1", "title": "Directo", "duration": None, "live_status": "is_live"}))
 elif mode == "garbage":

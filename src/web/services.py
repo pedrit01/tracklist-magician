@@ -3,12 +3,10 @@ Piezas que comparten las rutas. Se crean al arrancar la aplicación.
 """
 
 from dataclasses import dataclass
-from typing import Annotated, Protocol
+from typing import Annotated
 
 from fastapi import Depends, Request
 
-from src.sources.downloader import SetInfo
-from src.sources.links import SetLink
 from src.web.archive import Archive
 from src.web.engine_catalog import EngineCatalog
 from src.web.errors import ApiError
@@ -18,14 +16,10 @@ from src.web.store import Store, StoredSet
 from src.web.tracklist import TracklistEditor
 
 
-class SetSource(AudioSource, Protocol):
-    async def fetch_info(self, link: SetLink) -> SetInfo: ...
-
-
 @dataclass(frozen=True)
 class Services:
     settings: Settings
-    source: SetSource
+    source: AudioSource
     engines: EngineCatalog
     store: Store
     archive: Archive

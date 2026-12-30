@@ -25,6 +25,8 @@ En Linux, si el contenedor no arranca y `docker compose logs` dice que no se pue
 3. Revisa el tracklist. Las canciones que solo se han reconocido una vez salen como dudosas, y los tramos sin reconocer también se ven. Puedes corregir, añadir, confirmar o borrar canciones, y abrir la sesión en su minuto. Mixcloud no permite enlazar a un minuto, así que ahí se abre desde el principio.
 4. Copia el tracklist o expórtalo.
 
+Si el autor publica el tracklist en la descripción de la sesión, la aplicación lo compara con lo reconocido: confirma las canciones que coinciden, señala las que no están y propone como dudosas las que faltan. Si la lista no lleva minutos, el de las propuestas es aproximado. Las sesiones que ya tenías la aprovechan al volver a analizarlas.
+
 | precisión | un fragmento cada | sesión de 1 hora, si se reconoce todo a la primera |
 | --- | --- | --- |
 | Rápida | 60 segundos | unos 20 minutos |

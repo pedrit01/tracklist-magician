@@ -7,6 +7,7 @@ import { formatTime, songText } from "../format";
 import { EntryForm } from "./EntryForm";
 import { ErrorMessage } from "./ErrorMessage";
 import { Icon, type IconName } from "./Icon";
+import { ListNote } from "./ListNote";
 import { entryState } from "./SetStrip";
 
 const STATES: Record<string, { label: string; icon: IconName }> = {
@@ -115,6 +116,7 @@ function Song({ entry }: { entry: Entry }) {
             {recording} {entry.link && <a href={entry.link} target="_blank" rel="noreferrer">Ficha de la canción</a>}
           </p>
         )}
+        <ListNote entry={entry} />
       </div>
     </>
   );

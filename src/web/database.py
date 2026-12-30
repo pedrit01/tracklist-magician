@@ -78,6 +78,13 @@ MIGRATIONS: tuple[str, ...] = (
     );
     CREATE INDEX entries_by_set ON entries(set_id, position);
     """,
+    """
+    -- NULL: no se ha consultado. Vacía: la sesión no tiene
+    ALTER TABLE sets ADD COLUMN description TEXT;
+    -- Relación con el tracklist del autor. NULL: no hay lista o no encaja
+    ALTER TABLE entries ADD COLUMN list_status TEXT
+        CHECK (list_status IN ('listed', 'unlisted', 'proposed', 'proposed_nearby'));
+    """,
 )
 
 

@@ -64,10 +64,10 @@ class Store:
         with self._database.transaction() as connection:
             set_id = connection.execute(
                 """INSERT INTO sets (platform, external_id, url, title, channel, thumbnail_url, duration,
-                                     created_at, search_text)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                     created_at, search_text, description)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (info.platform, info.external_id, info.url, info.title, info.channel, info.thumbnail_url,
-                 info.duration, _now(), normalize(f"{info.title} {info.channel}"))).lastrowid
+                 info.duration, _now(), normalize(f"{info.title} {info.channel}"), info.description)).lastrowid
         return self.get_set(set_id)
 
     def get_set(self, set_id: int) -> Optional[StoredSet]:
@@ -76,6 +76,10 @@ class Store:
     def find_set(self, platform: Platform, external_id: str) -> Optional[StoredSet]:
         return _read_set(self._database.query_one(
             "SELECT * FROM sets WHERE platform = ? AND external_id = ?", (platform, external_id)))
+
+    def save_description(self, set_id: int, description: str) -> None:
+        with self._database.transaction() as connection:
+            connection.execute("UPDATE sets SET description = ? WHERE id = ?", (description, set_id))
 
     def has_edits(self, set_id: int) -> bool:
         """El usuario ha corregido, confirmado, añadido o quitado algo del tracklist."""
@@ -159,8 +163,8 @@ class Store:
             connection.execute("DELETE FROM entries WHERE set_id = ?", (set_id,))
             connection.executemany(
                 """INSERT INTO entries (set_id, kind, position, end_position, artist, title, version, confidence,
-                                        detections, label, isrc, artwork_url, link, original_json, search_text)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                        detections, label, isrc, artwork_url, link, list_status, original_json, search_text)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 [_entry_values(set_id, entry) for entry in entries])
             connection.execute("UPDATE jobs SET status = 'completed', finished_at = ? WHERE id = ?",
                                (_now(), job_id))
@@ -219,7 +223,7 @@ def _read_set(row: Optional[sqlite3.Row]) -> Optional[StoredSet]:
         return None
     info = SetInfo(platform=Platform(row["platform"]), external_id=row["external_id"], url=row["url"],
                    title=row["title"], channel=row["channel"], duration=row["duration"],
-                   thumbnail_url=row["thumbnail_url"])
+                   thumbnail_url=row["thumbnail_url"], description=row["description"])
     return StoredSet(id=row["id"], info=info, active_job_id=row["active_job_id"], created_at=row["created_at"])
 
 
@@ -237,7 +241,8 @@ def _entry_values(set_id: int, entry: TracklistEntry) -> tuple:
     match = entry.match or Match(artist="", title="")
     original = {"kind": entry.kind, "position": entry.position, "end_position": entry.end, "artist": match.artist,
                 "title": entry.title, "version": entry.version, "confidence": entry.confidence, "label": match.label,
-                "isrc": match.isrc, "artwork_url": match.artwork_url, "link": match.link}
+                "isrc": match.isrc, "artwork_url": match.artwork_url, "link": match.link,
+                "list_status": entry.list_status}
     return (set_id, entry.kind, entry.position, entry.end, match.artist, entry.title, entry.version,
             entry.confidence, entry.detections, match.label, match.isrc, match.artwork_url, match.link,
-            json.dumps(original, ensure_ascii=False), normalize(f"{match.artist} {entry.title} {entry.version}"))
+            entry.list_status, json.dumps(original, ensure_ascii=False), normalize(f"{match.artist} {entry.title} {entry.version}"))

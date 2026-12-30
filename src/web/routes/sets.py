@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 
 from src.core.models import EntryKind
+from src.core.published import count_songs, read_published
 from src.sources.downloader import check_duration
 from src.sources.links import Platform, resolve_link
 from src.web.archive import ArchiveQuery, SortField, SortOrder, identified_percent
@@ -87,4 +88,5 @@ def _set_out(stored: StoredSet, services: Services) -> SetOut:
         has_edits=store.has_edits(stored.id),
         track_count=sum(row["kind"] == EntryKind.TRACK for row in entries),
         identified_percent=identified_percent(info.duration, unidentified) if analysis else None,
+        published_count=count_songs(read_published(info.description or "", info.duration)),
         entries=[EntryOut.from_row(row, info) for row in entries])

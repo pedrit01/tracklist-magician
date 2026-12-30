@@ -7,7 +7,7 @@ from typing import Annotated, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.core.models import Confidence, EntryKind
+from src.core.models import Confidence, EntryKind, ListStatus
 from src.core.sampling import Precision
 from src.sources.downloader import SetInfo
 from src.sources.links import MAX_LINK_LENGTH, Platform, link_at
@@ -145,6 +145,8 @@ class EntryOut(BaseModel):
     isrc: Optional[str]
     artwork_url: Optional[str]
     link: Optional[str]
+    # Relación con el tracklist del autor. None si no hay o no encaja
+    list_status: Optional[ListStatus]
     edited: bool
     confirmed: bool
     # Sin datos del motor (la añadió el usuario) no se puede restaurar
@@ -176,6 +178,7 @@ class SetOut(SetInfoOut):
     has_edits: bool
     track_count: int
     identified_percent: Optional[int]
+    published_count: int               # canciones del tracklist de la descripción
     entries: list[EntryOut]
 
 
