@@ -24,7 +24,7 @@ run() {
 }
 
 pids=""
-for name in ${1:-analysis archive tracklist}; do
+for name in ${1:-analysis archive connection library tracklist}; do
     run "$name" &
     pids="$pids $!"
 done

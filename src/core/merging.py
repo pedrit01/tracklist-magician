@@ -8,11 +8,12 @@ from typing import Iterable
 
 from src.core.models import Clip, Confidence, EntryKind, Match, TracklistEntry
 from src.core.sampling import CLIP_SECONDS
+from src.core.song_names import SongName
 from src.core.titles import artist_names, song_key, split_version
 
 # A partir de este tiempo sin reconocer nada se muestra un tramo sin identificar
 GAP_SECONDS = 90
-# Detecciones necesarias para dar una canción por segura
+# Detecciones del motor necesarias para dar una canción por segura
 SURE_DETECTIONS = 2
 
 
@@ -23,12 +24,19 @@ class _Detection:
     key: tuple[str, str, str]   # artista, título y versión normalizados
     artists: frozenset[str]
 
+    @property
+    def is_from_library(self) -> bool:
+        return self.match.library_path is not None
+
     def is_same_song(self, other: "_Detection") -> bool:
         """Basta con el identificador, o con el mismo título y algún artista en común.
 
         El motor puede tener la misma canción con dos identificadores, uno por
         cada disco en el que ha salido, y no siempre con los mismos artistas.
         """
+        if self.is_from_library != other.is_from_library:
+            # El motor suele dar otra versión que la del archivo, o escribirla de otra forma
+            return _name(self).is_same_song(_name(other))
         same_id = self.match.track_id is not None and self.match.track_id == other.match.track_id
         same_title = self.key[1:] == other.key[1:]
         return same_id or self.key == other.key or (same_title and not self.artists.isdisjoint(other.artists))
@@ -39,8 +47,18 @@ class _Group:
     """Detecciones seguidas de la misma canción."""
 
     first: _Detection
+    source: _Detection      # de la que se toman los datos
     covered_until: int      # final del último fragmento, también de los descartados
     detections: int = 1
+
+    def has_same_song(self, detection: _Detection) -> bool:
+        return detection.is_same_song(self.first) or detection.is_same_song(self.source)
+
+    def add(self, detection: _Detection) -> None:
+        self.detections += 1
+        self.covered_until = detection.position + CLIP_SECONDS
+        if detection.is_from_library and not self.source.is_from_library:
+            self.source = detection     # indica el archivo exacto
 
 
 def is_same_song(match: Match, other: Match) -> bool:
@@ -83,6 +101,10 @@ def _key(match: Match) -> tuple[str, str, str]:
     return song_key(match.artist, *split_version(match.title))
 
 
+def _name(detection: _Detection) -> SongName:
+    return SongName.of(detection.match.artist, detection.match.title)
+
+
 def _group(detections: list[_Detection]) -> list[_Group]:
     groups: list[_Group] = []
     for index, detection in enumerate(detections):
@@ -91,37 +113,38 @@ def _group(detections: list[_Detection]) -> list[_Group]:
         clip_end = detection.position + CLIP_SECONDS
 
         if current and _continues(current, detection):
-            current.detections += 1
-            current.covered_until = clip_end
+            current.add(detection)
         elif current and following and _is_isolated(current, detection, following):
             # La canción anterior sigue sonando debajo del falso positivo
             current.covered_until = clip_end
         else:
-            groups.append(_Group(first=detection, covered_until=clip_end))
+            groups.append(_Group(first=detection, source=detection, covered_until=clip_end))
     return groups
 
 
 def _continues(group: _Group, detection: _Detection) -> bool:
-    return detection.is_same_song(group.first) and detection.position - group.covered_until < GAP_SECONDS
+    return group.has_same_song(detection) and detection.position - group.covered_until < GAP_SECONDS
 
 
 def _is_isolated(group: _Group, detection: _Detection, following: _Detection) -> bool:
     """Detección única con la misma canción justo antes y justo después.
 
     Si la separa de ellas un tramo sin identificar, no hay motivo para dudar
-    de que sea otra canción.
+    de que sea otra canción. Tampoco si la ha reconocido la biblioteca y a las
+    otras el motor, que se equivoca más.
     """
-    return (following.is_same_song(group.first)
+    is_more_reliable = detection.is_from_library and not group.source.is_from_library
+    return (not is_more_reliable and group.has_same_song(following)
             and detection.position - group.covered_until < GAP_SECONDS
             and following.position - (detection.position + CLIP_SECONDS) < GAP_SECONDS)
 
 
 def _track(group: _Group, end: int) -> TracklistEntry:
-    title, version = split_version(group.first.match.title)
-    confidence = Confidence.SURE if group.detections >= SURE_DETECTIONS else Confidence.DOUBTFUL
+    title, version = split_version(group.source.match.title)
+    is_sure = group.source.is_from_library or group.detections >= SURE_DETECTIONS
     return TracklistEntry(kind=EntryKind.TRACK, position=group.first.position, end=end, title=title,
-                          version=version, detections=group.detections, confidence=confidence,
-                          match=group.first.match)
+                          version=version, detections=group.detections,
+                          confidence=Confidence.SURE if is_sure else Confidence.DOUBTFUL, match=group.source.match)
 
 
 def _unidentified(start: int, end: int) -> TracklistEntry:

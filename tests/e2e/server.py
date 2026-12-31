@@ -3,7 +3,8 @@ La aplicación real con descarga y motor simulados, para probar la interfaz.
 
     python -m tests.e2e.server
 
-El motor se controla con POST /api/e2e/engine?mode=fast|slow|limited.
+El motor se controla con POST /api/e2e/engine?mode=fast|slow|limited, y lo que tarda
+en indexarse cada canción con POST /api/e2e/library?seconds=1.
 """
 
 import asyncio
@@ -21,11 +22,11 @@ from src.core.sampling import Precision
 from src.engines.base import EngineRateLimited
 from src.sources.errors import SourceError
 from src.sources.links import Platform
-from src.web import jobs
+from src.web import jobs, library, library_search
 from src.web.app import create_app
 from src.web.settings import Settings
 from src.web.store import JobStatus
-from tests.web.fakes import FakeSource, make_info
+from tests.web.fakes import (FakeIndex, FakeSource, convert_fake, make_info, read_fake_details, write_fake_clip)
 
 DURATION = 600
 SONGS = [
@@ -39,6 +40,16 @@ SONGS = [
     Match("Ñu", "Canción Mágica", "7"),
 ]
 
+# Tal como la ve el usuario
+MUSIC_DIR = "/Volumes/MI_DISCO/Musica"
+OWNED = "Cantaos/Sylver/07.Sylver - Forgiven.flac"
+MUSIC = {
+    OWNED: "245|Sylver|Forgiven",
+    **{f"Recopilatorios/Disco {number}/{number:02} - Tema.mp3": f"200|Artista {number}|Tema" for number in range(1, 12)},
+    "Recopilatorios/Disco 1/Mezcla completa.mp3": "4400|Varios|Mezcla",
+    "Recopilatorios/Descargas/Un archivo con un nombre muy largo que se ha quedado a medias al descargarlo.mp3": "roto",
+    "Samples/Bombo.wav": "1||",
+}
 
 # Sin "Magnet", que se reconoce, y con una que no se reconoce
 PUBLISHED = """Tracklist:
@@ -63,6 +74,13 @@ class ScriptedEngine:
         # La segunda pasada no encuentra nada: los huecos siguen siendo huecos
         first_pass_ended = self.requests > DURATION // 30
         return None if first_pass_ended else SONGS[(self.requests // 4) % len(SONGS)]
+
+
+class ScriptedIndex(FakeIndex):
+    seconds = 0.0       # lo que tarda cada canción
+
+    async def _pause(self, moment: str) -> None:
+        await asyncio.sleep(self.seconds)
 
 
 class ScriptedSource(FakeSource):
@@ -96,29 +114,43 @@ def _add(store, external_id: str, matches: list[Match | None], **changes) -> Non
     store.complete_job(job.id, build_entries([Clip(60 * index, match) for index, match in enumerate(matches)], duration))
 
 
-async def write_fake_clip(audio: Path, position: int, target: Path, speed: float) -> None:
-    target.write_bytes(b"clip")
+def add_music(folder: Path) -> None:
+    for name, content in MUSIC.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
 
 
 def create(folder: Path) -> FastAPI:
-    jobs.extract_clip = write_fake_clip    # el motor simulado no escucha el audio
+    # Ni el motor ni el índice simulados escuchan el audio
+    jobs.extract_clip = library_search.extract_clip = write_fake_clip
+    library.read_details, library.convert = read_fake_details, convert_fake
+    host_root = folder / "host"
+    add_music(host_root / MUSIC_DIR.lstrip("/"))
     audio = folder / "audio.wav"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono", "-t", str(DURATION),
                     str(audio)], check=True)
-    engine = ScriptedEngine()
-    settings = Settings(data_dir=folder / "data", static_dir=Path("frontend/dist"))
-    app = create_app(settings, ScriptedSource(audio), {"shazam": engine})
+    engine, index = ScriptedEngine(), ScriptedIndex()
+    # Suena entre los minutos 2 y 4, si el usuario ha indexado su música
+    index.sounds = {(position, 1.0): [(Path(OWNED).name, 0.4, position)] for position in range(120, 241, 30)}
+    settings = Settings(data_dir=folder / "data", static_dir=Path("frontend/dist"), host_root=host_root,
+                        music_dir=MUSIC_DIR, music_exclude="Samples")
+    app = create_app(settings, ScriptedSource(audio), {"shazam": engine}, index)
 
     async def control(mode: str) -> str:
         engine.mode = mode
         engine.requests = 0
         return mode
 
+    async def control_index(seconds: float) -> None:
+        index.seconds = seconds
+
     async def fill() -> None:
         add_examples(app.state.services.store)
 
     # Delante, porque la interfaz responde a cualquier otra ruta
     app.router.routes[:0] = [APIRoute("/api/e2e/engine", control, methods=["POST"]),
+                             APIRoute("/api/e2e/library", control_index, methods=["POST"]),
                              APIRoute("/api/e2e/fill", fill, methods=["POST"])]
     return app
 

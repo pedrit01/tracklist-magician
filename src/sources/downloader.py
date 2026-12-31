@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from src.core.sampling import CLIP_SECONDS
+from src.process import running
 from src.sources.errors import SourceError
 from src.sources.links import Platform, SetLink
-from src.sources.process import running
 
 INFO_TIMEOUT_SECONDS = 30
 MAX_AUDIO_KBPS = 192

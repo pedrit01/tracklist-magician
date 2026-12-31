@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { api } from "../api/client";
 import type { AnalysisChoice, SetDetail } from "../api/types";
 import { count } from "../format";
-import { AnalysisOptions } from "./AnalysisOptions";
+import { AnalysisOptions, LibraryNotice } from "./AnalysisOptions";
 import { Dialog } from "./Dialog";
 import { ErrorMessage } from "./ErrorMessage";
 
@@ -100,6 +100,7 @@ function AnalyzeDialog({ set, onClose }: { set: SetDetail; onClose: () => void }
           Has corregido este tracklist. Cuando el nuevo análisis termine, tus correcciones se perderán.
         </p>
       ) : <p>El tracklist actual se conserva hasta que el nuevo análisis termine bien.</p>}
+      <LibraryNotice />
       {engines.data && <AnalysisOptions engines={engines.data} choice={choice} onChange={setChoice} />}
       <ErrorMessage error={analyze.error ?? engines.error} />
       <div className="actions">

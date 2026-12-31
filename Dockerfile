@@ -26,6 +26,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
+# Olaf busca los fragmentos en la música del usuario
+RUN --mount=type=bind,source=docker/install-olaf.sh,target=/install-olaf.sh sh /install-olaf.sh
+
 WORKDIR /app
 
 COPY requirements.txt ./

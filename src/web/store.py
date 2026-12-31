@@ -163,8 +163,9 @@ class Store:
             connection.execute("DELETE FROM entries WHERE set_id = ?", (set_id,))
             connection.executemany(
                 """INSERT INTO entries (set_id, kind, position, end_position, artist, title, version, confidence,
-                                        detections, label, isrc, artwork_url, link, list_status, original_json, search_text)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                        detections, label, isrc, artwork_url, link, library_path, list_status,
+                                        original_json, search_text)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 [_entry_values(set_id, entry) for entry in entries])
             connection.execute("UPDATE jobs SET status = 'completed', finished_at = ? WHERE id = ?",
                                (_now(), job_id))
@@ -190,7 +191,7 @@ class Store:
         self._write_clip(job_id, position, "error", None)
 
     def answered_clips(self, job_id: int) -> dict[int, Clip]:
-        """Fragmentos a los que respondió el motor, por su posición. Los fallidos no cuentan."""
+        """Fragmentos ya consultados, por su posición. Los fallidos no cuentan."""
         rows = self._database.query(
             "SELECT position, match_json FROM clips WHERE job_id = ? AND result <> 'error' ORDER BY position",
             (job_id,))
@@ -239,10 +240,12 @@ def _read_job(row: Optional[sqlite3.Row]) -> Optional[StoredJob]:
 
 def _entry_values(set_id: int, entry: TracklistEntry) -> tuple:
     match = entry.match or Match(artist="", title="")
+    # Sin el archivo de la biblioteca: corregir el nombre no lo cambia, así que no hay que restaurarlo
     original = {"kind": entry.kind, "position": entry.position, "end_position": entry.end, "artist": match.artist,
                 "title": entry.title, "version": entry.version, "confidence": entry.confidence, "label": match.label,
                 "isrc": match.isrc, "artwork_url": match.artwork_url, "link": match.link,
                 "list_status": entry.list_status}
     return (set_id, entry.kind, entry.position, entry.end, match.artist, entry.title, entry.version,
             entry.confidence, entry.detections, match.label, match.isrc, match.artwork_url, match.link,
-            entry.list_status, json.dumps(original, ensure_ascii=False), normalize(f"{match.artist} {entry.title} {entry.version}"))
+            match.library_path, entry.list_status, json.dumps(original, ensure_ascii=False),
+            normalize(f"{match.artist} {entry.title} {entry.version}"))

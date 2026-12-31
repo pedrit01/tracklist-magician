@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from src.sources import process
+from src import process
 from src.sources.downloader import Downloader, SetInfo, check_duration, translate_error
 from src.sources.errors import SourceError
 from src.sources.links import Platform, SetLink

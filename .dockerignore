@@ -1,6 +1,8 @@
 # Solo entra en el build lo que necesita la imagen.
 *
 !requirements.txt
+!requirements-dev.txt
+!docker/install-olaf.sh
 !src
 !frontend
 frontend/node_modules

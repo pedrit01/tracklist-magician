@@ -37,6 +37,7 @@ def test_a_single_detection_in_the_list_is_sure():
     ("Boss Ma - Cha Wi Cha", "Bossma - Chawicha"), ("Javi Boss - Jum-Rat", "Javi Boss - Jump rat"),
     ("Bombers & X - Bombing Eardrumz (feat. Ruffian)", "Bombers - Bombing Eardrumz"),
     ("Dj Ruffneck - The Stickup", "Ruffneck - The Stickup (Rewind VIP)"),
+    ("Tha Playah - Weird Shit", "The Playah - Weird Shit"),
 ])
 def test_the_same_song_written_in_another_way(detected, line):
     result = combine(recognized(detected), listing(line, "X - Otra", "Y - Más"), 30)
@@ -57,6 +58,15 @@ def test_the_artist_of_the_list_wins_when_only_the_title_matches():
     assert (fantasy.match.artist, fantasy.title, fantasy.version) == ("Empyre", "Fantasy", "")
     assert (fantasy.match.isrc, fantasy.match.label) == (None, None)
     assert (compilation.match.artist, compilation.version, compilation.match.isrc) == ("Tommy", "Crazy Mix", "ISRC")
+
+
+@pytest.mark.parametrize("artist, expected", [("Da Tekno Warriors", "Da Tekno Warriors"), ("", "Da Warrior")])
+def test_a_song_of_the_library_keeps_its_file(artist, expected):
+    match = Match(artist, "Turntable Psycho (Mix)", library_path="Jump/psycho.mp3")
+    entries = build_entries([Clip(0, Match("A", "Uno")), Clip(30, match), Clip(60, Match("B", "Dos"))], 90)
+    psycho = combine(entries, listing("A - Uno", "Da Warrior - Turntable Psycho", "B - Dos"), 90)[1]
+    assert (psycho.match.artist, psycho.version, psycho.match.library_path) == (expected, "Mix", "Jump/psycho.mp3")
+    assert (psycho.confidence, psycho.list_status) == (Confidence.SURE, ListStatus.LISTED)
 
 
 def test_a_title_out_of_place_does_not_change_the_artist():

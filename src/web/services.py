@@ -11,6 +11,7 @@ from src.web.archive import Archive
 from src.web.engine_catalog import EngineCatalog
 from src.web.errors import ApiError
 from src.web.jobs import AudioSource, JobManager
+from src.web.library import Library
 from src.web.settings import Settings
 from src.web.store import Store, StoredSet
 from src.web.tracklist import TracklistEditor
@@ -25,6 +26,7 @@ class Services:
     archive: Archive
     tracklists: TracklistEditor
     jobs: JobManager
+    library: Library
 
     def existing_set(self, set_id: int) -> StoredSet:
         stored = self.store.get_set(set_id)

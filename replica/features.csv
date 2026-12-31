@@ -9,6 +9,7 @@ Progreso en directo y cancelación,análisis,should,unknown,yes,
 Corregir a mano el tracklist,tracklist,should,unknown,yes,
 Elegir el motor de reconocimiento,reconocimiento,should,no,no,Diferencia propia. El selector existe pero solo funciona Shazam: falta AudD
 Copiar y exportar el tracklist,exportación,should,unknown,yes,CSV y texto existen en Ora DJ
+Reconocer con la música del usuario y decir en qué archivo está,reconocimiento,should,no,yes,Diferencia propia
 Exportar a fake-music-hunter,exportación,must,no,yes,Diferencia propia
 Abrir la sesión original en el minuto de la canción,tracklist,should,unknown,yes,
 Reproductor sincronizado,tracklist,could,unknown,skip,Descartado por el usuario en la primera versión

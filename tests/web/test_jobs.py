@@ -9,12 +9,16 @@ import pytest
 from src.core.models import Match
 from src.core.sampling import SPEEDS, Precision, max_requests
 from src.engines.base import EngineAuthError, EngineRateLimited, EngineUnavailable
+from src.library.olaf import IndexFailure
 from src.sources.errors import SourceError
 from src.web.database import Database
 from src.web.errors import ApiError
 from src.web.jobs import JobManager, _Tally
+from src.web.library import Library
+from src.web.library_files import LibraryFiles
+from src.web.settings import Settings
 from src.web.store import JobStatus, Store
-from tests.web.fakes import FakeEngine, FakeSource, make_info, song
+from tests.web.fakes import FakeEngine, FakeIndex, FakeSource, add_library_song, make_info, song
 
 NORMAL = Precision.NORMAL
 ALL_STATUSES = [JobStatus.QUEUED, JobStatus.DOWNLOADING, JobStatus.RECOGNIZING, JobStatus.COMPLETED]
@@ -36,11 +40,20 @@ class Bench:
         self.store = Store(self.database)
         self.source = FakeSource(audio)
         self.engine = FakeEngine()
+        self.index = FakeIndex()
+        self.library = Library(LibraryFiles(self.database), self.index, Settings(data_dir=folder, music_dir="/Musica"))
         self.create_manager()
 
     def create_manager(self):
         engines = {"shazam": self.engine, "audd": self.engine}
-        self.jobs = JobManager(self.store, self.source, engines, self.temp_dir)
+        self.jobs = JobManager(self.store, self.source, engines, self.library, self.temp_dir)
+
+    def own(self, title, *played, version=""):
+        """Canción de la biblioteca que suena en estos segundos de la sesión, desde el principio y poco claros."""
+        path = f"Sello/{title}.mp3"
+        add_library_song(LibraryFiles(self.database), self.index, path, f"Artista {title}", f"{title} {version}".strip())
+        for position in played:
+            self.index.sounds.setdefault((position, 1.0), []).append((f"{title}.mp3", 0.2, position - played[0]))
 
     def add_set(self, external_id="1", **changes):
         return self.store.add_set(make_info(external_id, **changes)).id
@@ -272,6 +285,95 @@ def test_the_analysis_goes_on_without_the_description(run):
         assert (await bench.analyze(set_id)).status is JobStatus.COMPLETED
         assert bench.tracks(set_id) == "A"
         assert bench.store.get_set(set_id).info.description is None     # se intentará la próxima vez
+    run(test)
+
+
+# --- Biblioteca del usuario ------------------------------------------------------------------------
+
+def test_the_engine_is_only_asked_for_what_is_not_in_the_library(run):
+    async def test(bench):
+        bench.own("L", 60, 90, 150, version="(Extended Mix)")       # el fragmento de 120 no se reconoce
+        set_id = bench.add_set()
+        job = await bench.analyze(set_id)
+        assert (job.clips_done, job.clips_total, bench.engine.requests) == (10, 10, 6)
+        rows = bench.store.list_entries(set_id)
+        assert [(row["title"], row["position"], row["detections"], row["library_path"]) for row in rows] == [
+            ("A", 0, 2, None), ("L", 60, 4, "Sello/L.mp3"), ("A", 180, 4, None)]
+        assert (rows[1]["artist"], rows[1]["version"], rows[1]["confidence"]) == ("Artista L", "Extended Mix", "sure")
+    run(test)
+
+
+def test_without_songs_the_library_is_not_searched(run):
+    async def test(bench):
+        assert (await bench.analyze(bench.add_set())).status is JobStatus.COMPLETED
+        assert (bench.index.searches, bench.engine.requests) == (0, 10)
+    run(test)
+
+
+def test_the_second_pass_confirms_a_doubtful_clip(run):
+    async def test(bench):
+        bench.engine.answer = lambda index: None
+        bench.own("L", 90, 105)
+        set_id = bench.add_set()
+        job = await bench.analyze(set_id)
+        assert bench.tracks(set_id) == "-L-"
+        assert [row["position"] for row in bench.store.list_entries(set_id)][1] == 90
+        # 10 fragmentos y 9 intermedios, y por el de 105 ya no se pregunta
+        assert (job.clips_done, bench.engine.requests) == (19, 10 + 8)
+    run(test)
+
+
+def test_the_library_corrects_the_engine_when_retrying(run):
+    async def test(bench):
+        bench.engine.answer = fail_at(5, 6, error=EngineUnavailable)
+        set_id = bench.add_set()
+        failed = await bench.analyze(set_id)
+        assert (failed.status, failed.clips_done) == (JobStatus.FAILED, 7)
+        bench.own("L", 0, 60, 120, 180)
+        bench.engine.answer = lambda index: song("A")
+        before = bench.engine.requests
+        assert (await bench.finish(bench.jobs.retry(failed.id))).status is JobStatus.COMPLETED
+        # De los 0 a los 180 segundos es la de la biblioteca, aunque el motor dijo otra en los cinco primeros
+        assert bench.tracks(set_id) == "LA"
+        assert bench.engine.requests - before == 3
+    run(test)
+
+
+@pytest.mark.parametrize("error", [IndexFailure("MDB_INVALID"), RuntimeError("inesperado")])
+def test_the_analysis_goes_on_if_the_library_fails(run, error):
+    async def test(bench):
+        bench.own("L", 0, 60)
+        bench.index.error = error
+        set_id = bench.add_set()
+        assert (await bench.analyze(set_id)).status is JobStatus.COMPLETED
+        assert (bench.tracks(set_id), bench.engine.requests) == ("A", 10)
+    run(test)
+
+
+def test_cancel_during_the_library_search(run):
+    async def test(bench):
+        bench.own("L", 0, 60)
+        bench.index.pause_at = "search"
+        job = bench.jobs.enqueue(bench.add_set(), "shazam", NORMAL)
+        await asyncio.wait_for(bench.index.paused.wait(), 10)
+        snapshot = bench.jobs.snapshot(job.id)
+        assert (snapshot.job.status, snapshot.live.library_percent) == (JobStatus.RECOGNIZING, 0)
+        assert (await bench.jobs.cancel(job.id)).status is JobStatus.CANCELLED
+        assert bench.engine.requests == 0 and bench.temp_files() == []
+    run(test)
+
+
+def test_library_progress(run):
+    async def test(bench):
+        bench.own("L", 0, 60)
+        bench.index.pause_at = "search"
+        job = bench.jobs.enqueue(bench.add_set(duration=300), "shazam", Precision.THOROUGH)     # 20 fragmentos
+        await asyncio.wait_for(bench.index.paused.wait(), 10)
+        shown = []
+        async for snapshot in bench.jobs.follow(job.id):
+            shown.append(snapshot.live.library_percent)
+            bench.index.gate.set()
+        assert shown[0] == 0 and 80 in shown and shown[-1] is None      # de 16 en 16 fragmentos
     run(test)
 
 

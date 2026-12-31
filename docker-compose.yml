@@ -15,7 +15,10 @@ services:
     ports:
       - "127.0.0.1:8001:8001"
     volumes:
-      - ./data:/data        # base de datos y audio temporal
+      - ./data:/data        # base de datos, índice de tu música y audio temporal
+      # Los discos, para indexar tu música. Se montan todos y no solo su carpeta
+      # para arrancar sin el disco y verlo al conectarlo. Solo se pueden leer.
+      - "${TLM_DISKS_DIR:-/Volumes}:/host${TLM_DISKS_DIR:-/Volumes}:ro"
     env_file:
       - path: .env
         required: false

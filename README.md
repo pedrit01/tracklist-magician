@@ -1,6 +1,6 @@
 # Tracklist Magician
 
-Aplicación web para uso personal que obtiene el tracklist de una sesión de DJ a partir de su enlace de YouTube, SoundCloud o Mixcloud. Escucha un fragmento cada pocos segundos, reconoce las canciones con Shazam y te deja corregir el resultado y exportarlo a Excel, CSV o texto. Los archivos de Excel y CSV se pueden importar en [fake-music-hunter](https://github.com/pedrit01/fake-music-hunter).
+Aplicación web para uso personal que obtiene el tracklist de una sesión de DJ a partir de su enlace de YouTube, SoundCloud o Mixcloud. Escucha un fragmento cada pocos segundos, busca las canciones en tu propia música y en Shazam, y te deja corregir el resultado y exportarlo a Excel, CSV o texto. Los archivos de Excel y CSV se pueden importar en [fake-music-hunter](https://github.com/pedrit01/fake-music-hunter).
 
 ## Arrancar
 
@@ -37,6 +37,28 @@ En hardcore, newstyle y otros estilos los DJ aceleran los temas, y Shazam no los
 
 Shazam no reconoce todo. Fallan sobre todo los temas inéditos o poco conocidos, los mashups y las introducciones, donde a veces da una canción equivocada.
 
+### Reconocer con tu música
+
+Es opcional. La aplicación puede crear un índice de las canciones que tienes y buscar en él antes de preguntar a Shazam. Con los temas que tienes se equivoca menos que Shazam, los reconoce aunque el DJ los acelere hasta un 20 % y te dice en qué archivo están. A Shazam solo se le pregunta por el resto, así que también tarda menos.
+
+1. Crea un archivo `.env` junto a `docker-compose.yml` con la ruta de tu música y, si quieres, los nombres de las subcarpetas que no son canciones:
+
+   ```bash
+   TLM_MUSIC_DIR=/Volumes/MI_DISCO/Musica
+   TLM_MUSIC_EXCLUDE=Samples,Loops
+   ```
+
+2. Ejecuta `docker compose up -d` y abre **Biblioteca**.
+3. Pulsa **Crear el índice**. Con 30.000 canciones son unas 2 horas y 2 GB en `data/library`. Mientras tanto puedes usar la aplicación, y si lo cancelas o la reinicias, después continúa donde estaba.
+
+Cuando añadas, cambies o borres música, pulsa **Actualizar**: solo se procesa lo que ha cambiado. Para reconocer canciones no hace falta tener el disco conectado; para actualizar, sí.
+
+- El nombre de cada canción sale de las etiquetas del archivo, o del nombre del archivo si faltan o son de otra canción.
+- No se indexan los archivos de menos de 30 segundos ni los de más de 20 minutos, que suelen ser muestras y mezclas.
+- La aplicación ve todos los discos de `/Volumes`, pero solo puede leerlos. Para que vea menos, pon en `TLM_DISKS_DIR` la carpeta que quieras.
+- Si tu música no está en un disco externo, pon en `TLM_DISKS_DIR` la misma ruta que en `TLM_MUSIC_DIR`.
+- En Linux, pon en `TLM_DISKS_DIR` la carpeta donde se montan los discos, como `/media`. Conecta el disco antes de arrancar la aplicación, o reiníciala después.
+
 ### Llevarlo a fake-music-hunter
 
 Exporta a Excel o CSV y sube el archivo en la pantalla de listas de fake-music-hunter para buscar las canciones en tu biblioteca. Las dos aplicaciones pueden estar en marcha a la vez.
@@ -51,6 +73,9 @@ TLM_MAX_DURATION_HOURS=8
 
 | variable | por defecto | qué hace |
 | --- | --- | --- |
+| `TLM_MUSIC_DIR` | | Carpeta con tu música, para [reconocer con ella](#reconocer-con-tu-música) |
+| `TLM_MUSIC_EXCLUDE` | | Nombres de las subcarpetas que no se indexan, separados por comas |
+| `TLM_DISKS_DIR` | `/Volumes` | Carpeta de este equipo que la aplicación puede leer. Tiene que contener la de tu música |
 | `TLM_MAX_DURATION_HOURS` | `6` | Duración máxima de una sesión |
 | `TLM_SHAZAM_MIN_INTERVAL` | `13` | Segundos entre peticiones a Shazam. Con menos, rechaza más |
 | `TLM_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Nombres con los que se puede abrir la aplicación |
@@ -86,6 +111,8 @@ cp -R data data-copia
 docker compose up -d
 ```
 
+El índice de tu música, `library`, es lo que más ocupa y se puede volver a crear: puedes borrarlo de la copia. En ese caso, al restaurarla, abre **Biblioteca** y pulsa **Continuar**.
+
 Para restaurarla, con la aplicación parada, cambia la carpeta `data` por la copia. Para volver a una versión anterior de la aplicación necesitas también una copia hecha con ella.
 
 ## Qué se envía y a quién
@@ -94,11 +121,15 @@ Para restaurarla, con la aplicación parada, cambia la carpeta `data` por la cop
 - **Shazam** recibe una huella de cada fragmento, calculada en tu equipo, no el audio.
 - **Las miniaturas y las carátulas** las carga tu navegador desde los servidores de cada plataforma y de Apple.
 
-El audio se descarga en `data/tmp`, se borra al terminar el análisis y no se puede obtener desde la aplicación. Tus tracklists no salen de tu equipo.
+El audio se descarga en `data/tmp`, se borra al terminar el análisis y no se puede obtener desde la aplicación. Ni tus tracklists ni tu música salen de tu equipo: el índice se crea y se consulta en él.
 
 ## Condiciones de las plataformas
 
 Las condiciones de estas plataformas pueden no permitir la descarga del audio, ni siquiera temporal, y Shazam se usa a través de una interfaz no oficial que puede dejar de funcionar. La aplicación está pensada para uso personal. No entra en contenido privado, de pago o con restricción de edad, ni intenta saltarse los límites. Tú decides si tu uso cumple las condiciones de cada servicio.
+
+## Programas incluidos
+
+La imagen incluye [Olaf](https://github.com/JorenSix/Olaf) 4.3.1, de Joren Six, con licencia AGPL-3.0. Es el programa que crea el índice de tu música y busca en él. La aplicación lo ejecuta aparte y sin modificarlo; sus licencias están en `/usr/share/doc/olaf` dentro de la imagen.
 
 ## Desarrollo
 

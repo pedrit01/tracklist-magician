@@ -165,13 +165,17 @@ legend { padding: 0; font-weight: 620; }
 
 .job { padding: 1.25rem; border-radius: 6px; background: var(--surface); }
 .job > * + * { margin-top: 0.75rem; }
-.meter { height: 2.75rem; border: 1px solid var(--control); border-radius: 3px; background: var(--bg); overflow: hidden; }
-.meter > div {
-  height: 100%;
+.meter {
+  display: block; appearance: none; overflow: hidden;
+  width: 100%; height: 2.75rem;
+  border: 1px solid var(--control); border-radius: 3px; background: var(--bg);
   /* Segmentos, como los de un vúmetro */
-  background: repeating-linear-gradient(90deg, var(--accent) 0 9px, var(--surface) 9px 12px);
-  transition: width 0.4s;
+  --segments: repeating-linear-gradient(90deg, var(--accent) 0 9px, var(--surface) 9px 12px);
 }
+.meter::-webkit-progress-bar { background: transparent; }
+/* Cada navegador ignora la regla del otro: no se pueden juntar */
+.meter::-webkit-progress-value { background: var(--segments); transition: inline-size 0.4s; }
+.meter::-moz-progress-bar { background: var(--segments); }
 
 /* La sesión en una tira: cada bloque ocupa lo que dura su canción */
 .strip { position: relative; height: 5rem; }
@@ -205,6 +209,7 @@ legend { padding: 0; font-weight: 620; }
 .song-title { font-weight: 640; }
 .version { font-weight: 420; }
 .recording { color: var(--muted); font-size: 0.85rem; }
+.owned { color: var(--accent); font-weight: 620; }
 .list-note { color: var(--doubt-text); font-size: 0.85rem; }
 .state { display: flex; white-space: nowrap; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.925rem; }
 .entry-sure .icon, .entry-confirmed .icon { color: var(--accent); }
@@ -223,6 +228,19 @@ legend { padding: 0; font-weight: 620; }
 .notice-area { position: sticky; bottom: 1rem; z-index: 1; }
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 6px; background: var(--ink); color: var(--bg); }
 .notice p { flex: 1 1 12rem; }
+
+/* --- Biblioteca --- */
+
+.library > * + * { margin-top: 1rem; }
+.library > p, .library .job p { max-width: 42rem; }
+.library section > * + * { margin-top: 0.75rem; }
+.steps { padding-left: 1.5rem; list-style: decimal; }
+.steps li { padding-left: 0.25rem; }
+.steps li + li { margin-top: 1rem; }
+.steps pre + p { margin-top: 0.4rem; }
+pre { margin: 0.4rem 0 0; padding: 0.6rem 0.9rem; border-radius: 4px; background: var(--surface); white-space: pre-wrap; }
+.paths { margin-top: 0.5rem; font-size: 0.925rem; }
+.paths li { padding-block: 0.35rem; border-top: 1px solid var(--line); }
 
 /* --- Ventanas --- */
 
@@ -258,9 +276,9 @@ dialog > * + * { margin-top: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .meter > div { transition: none; }
+  .meter::-webkit-progress-value { transition: none; }
 }
 
 @media (forced-colors: active) {
-  .block, .meter > div { forced-color-adjust: none; }
+  .block, .meter { forced-color-adjust: none; }
 }

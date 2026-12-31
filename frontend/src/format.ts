@@ -41,11 +41,14 @@ export function formatDuration(seconds: number): string {
   return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
 }
 
+/** Más de diez minutos no se pueden prometer al minuto. */
+export function formatEstimate(seconds: number): string {
+  return formatDuration(seconds > 600 ? Math.round(seconds / 300) * 300 : seconds);
+}
+
 /** Entre lo que dura la pasada principal y lo que dura si hace falta repasarlo todo. */
 export function formatTimeRange(shortest: number, longest: number): string {
-  // Más de diez minutos no se pueden prometer al minuto
-  const rounded = (seconds: number) => (seconds > 600 ? Math.round(seconds / 300) * 300 : seconds);
-  const [from, to] = [formatDuration(rounded(shortest)), formatDuration(rounded(longest))];
+  const [from, to] = [formatEstimate(shortest), formatEstimate(longest)];
   return from === to ? `unos ${from}` : `entre ${from} y ${to}`;
 }
 

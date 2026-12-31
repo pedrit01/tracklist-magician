@@ -1,7 +1,8 @@
 import { useId } from "react";
 
 import type { AnalysisChoice, Engine, Engines, Estimate } from "../api/types";
-import { PRECISION_NAMES, count, formatCost, formatTimeRange } from "../format";
+import { PRECISION_NAMES, count, formatCost, formatEstimate, formatTimeRange } from "../format";
+import { useIndexedSongs } from "../hooks/useLibrary";
 
 interface Props {
   engines: Engines;
@@ -14,6 +15,7 @@ interface Props {
 export function AnalysisOptions({ engines, estimates, choice, onChange }: Props) {
   const group = useId();
   const engine = engines.engines.find((item) => item.name === choice.engine);
+  const songs = useIndexedSongs();
 
   return (
     <div className="options">
@@ -26,7 +28,7 @@ export function AnalysisOptions({ engines, estimates, choice, onChange }: Props)
             <span>
               {PRECISION_NAMES[name]}
               <small>Escucha cada {interval_seconds} segundos. {
-                duration(engine, findEstimate(estimates, { engine: choice.engine, precision: name }))}</small>
+                duration(engine, findEstimate(estimates, { engine: choice.engine, precision: name }), songs)}</small>
             </span>
           </label>
         ))}
@@ -52,11 +54,23 @@ export function findEstimate(estimates: Estimate[] | undefined, choice: Analysis
   return estimates?.find((item) => item.engine === choice.engine && item.precision === choice.precision);
 }
 
-/** "Tardará entre 45 min y 1 h 30 min", si se conoce el ritmo del motor. */
-export function duration(engine: Engine | undefined, estimate: Estimate | undefined): string {
+/**
+ * "Tardará entre 45 min y 1 h 30 min", si se conoce el ritmo del motor.
+ *
+ * Con canciones en la biblioteca solo se sabe el máximo: por las que reconozca no se pregunta.
+ */
+export function duration(engine: Engine | undefined, estimate: Estimate | undefined, indexedSongs: number): string {
   if (!engine?.seconds_per_request || !estimate) return "";
-  const pace = engine.seconds_per_request;
-  return `Tardará ${formatTimeRange(estimate.requests * pace, estimate.max_requests * pace)}.`;
+  const [shortest, longest] = [estimate.requests, estimate.max_requests].map((n) => n * engine.seconds_per_request!);
+  return indexedSongs
+    ? `Tardará como mucho ${formatEstimate(longest!)}.`
+    : `Tardará ${formatTimeRange(shortest!, longest!)}.`;
+}
+
+/** Que las canciones se buscarán primero en la biblioteca, si las hay. */
+export function LibraryNotice() {
+  const songs = useIndexedSongs();
+  return songs > 0 && <p>Primero se buscará en {count(songs, "canción", "canciones")} de tu biblioteca.</p>;
 }
 
 /** Coste de un motor de pago, o por qué no se puede usar. */

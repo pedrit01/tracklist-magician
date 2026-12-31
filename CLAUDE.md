@@ -35,13 +35,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Tracklist Magician is a single-user web app that runs in Docker. It takes the link of a DJ set (YouTube, SoundCloud or Mixcloud), recognizes its tracks with an interchangeable engine (Shazam by default, AudD optional) and exports the tracklist in the format that the sibling project fake-music-hunter imports.
+Tracklist Magician is a single-user web app that runs in Docker. It takes the link of a DJ set (YouTube, SoundCloud or Mixcloud), recognizes its tracks with the user's own music and with an interchangeable engine (Shazam by default, AudD optional) and exports the tracklist in the format that the sibling project fake-music-hunter imports.
 
-It is being built from the OpenSpec change `openspec/changes/add-dj-set-tracklists/`: `specs/` says what it must do, `design.md` how, and `tasks.md` what is done. Read them before implementing. `replica/recon.md` has what is known about TrackId.net, the reference app; never copy its brand, texts or design.
+It is being built from the OpenSpec changes in `openspec/changes/`, starting with `add-dj-set-tracklists/`: `specs/` says what it must do, `design.md` how, and `tasks.md` what is done. Read them before implementing. `replica/recon.md` has what is known about TrackId.net, the reference app; never copy its brand, texts or design.
 
 ## Commands
 
-The dev image holds the dependencies and the repo is mounted at `/app`, so rebuild only when `requirements*.txt` change.
+The dev image holds the dependencies and the repo is mounted at `/app`, so rebuild only when `requirements*.txt` or `docker/install-olaf.sh` change.
 
 ```bash
 docker build -f docker/dev.Dockerfile -t tlm-dev .
@@ -67,7 +67,7 @@ docker/e2e.sh tracklist    # a single spec file
 
 The production image (`Dockerfile`, `docker-compose.yml`) runs as an unprivileged user on a read-only filesystem: only `/data` and `/tmp` are writable. `docker compose up -d --build` serves it on the same port 8001.
 
-To serve the built interface, add `-e TLM_STATIC_DIR=/app/frontend/dist` to the API command.
+To serve the built interface, add `-e TLM_STATIC_DIR=/app/frontend/dist` to the API command. To use a music library, add `-v /Volumes:/host/Volumes:ro -e TLM_MUSIC_DIR=/Volumes/<disk>/<folder>`.
 
 There is no linter or formatter configured.
 
@@ -75,6 +75,8 @@ There is no linter or formatter configured.
 
 - `src/core/` is pure logic (sampling, merging, titles, the tracklist published in the description, export). It must not import other project packages, the network, FastAPI or SQLite; `tests/core/test_isolation.py` enforces it.
 - `src/engines/` holds the recognition engines behind one interface, and `src/sources/` validates links and gets the audio.
+- `src/library/` indexes the user's music and searches it with Olaf, an external program pinned by version and checksum in `docker/install-olaf.sh`. `web/library.py` keeps the index up to date in the background. Each pass of an analysis searches the library first and asks the engine only about the rest. Never write to the music folder, and only mount it read-only.
+- `src/process.py` runs external programs (ffmpeg, yt-dlp, Olaf) and kills them when the task is cancelled.
 - `src/web/` is the FastAPI service. `create_app(settings)` builds the app and `python -m src.web` starts it with a single process, because running jobs live in memory.
 - `frontend/src/api/types.ts` mirrors `src/web/schemas.py` by hand: change both together. `useLiveSet` follows a running job over SSE and falls back to polling.
 - Settings are `TLM_*` environment variables (`web/settings.py`). Error messages name the variable but never its value, so the AudD token can't reach the logs.

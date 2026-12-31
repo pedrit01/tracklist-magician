@@ -24,6 +24,9 @@ def test_defaults():
     assert settings.audd_api_token is None
     assert settings.audd_price_per_1000 == 5
     assert settings.audd_max_requests == 1000
+    assert settings.music_dir is None
+    assert settings.mounted_music_dir is None
+    assert settings.music_exclude == ()
 
 
 def test_values_from_environment(monkeypatch):
@@ -35,11 +38,21 @@ def test_values_from_environment(monkeypatch):
 
 
 def test_empty_values_use_the_default(monkeypatch):
-    monkeypatch.setenv("TLM_AUDD_API_TOKEN", "")
-    monkeypatch.setenv("TLM_PORT", "")
+    for name in ("TLM_AUDD_API_TOKEN", "TLM_PORT", "TLM_MUSIC_DIR", "TLM_MUSIC_EXCLUDE"):
+        monkeypatch.setenv(name, "")
     settings = load_settings()
     assert settings.audd_api_token is None
     assert settings.port == 8001
+    assert (settings.music_dir, settings.music_exclude) == (None, ())
+
+
+def test_music_folder(monkeypatch):
+    monkeypatch.setenv("TLM_MUSIC_DIR", "/Volumes/MI DISCO/Música")
+    monkeypatch.setenv("TLM_MUSIC_EXCLUDE", "Samples, Packs de batería ,")
+    settings = load_settings()
+    assert settings.music_dir == Path("/Volumes/MI DISCO/Música")
+    assert settings.mounted_music_dir == Path("/host/Volumes/MI DISCO/Música")
+    assert settings.music_exclude == ("Samples", "Packs de batería")
 
 
 @pytest.mark.parametrize("name, value", [
@@ -47,6 +60,8 @@ def test_empty_values_use_the_default(monkeypatch):
     ("TLM_PORT", "70000"),
     ("TLM_AUDD_MAX_REQUESTS", "0"),
     ("TLM_ALLOWED_HOSTS", " , "),
+    ("TLM_MUSIC_DIR", "Musica"),
+    ("TLM_MUSIC_DIR", "~/Musica"),
 ])
 def test_invalid_value_names_its_variable(monkeypatch, name, value):
     monkeypatch.setenv(name, value)

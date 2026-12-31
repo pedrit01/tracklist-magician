@@ -5,7 +5,9 @@ from fastapi.testclient import TestClient
 
 from src.web.app import create_app
 from src.web.settings import Settings
-from tests.web.fakes import FakeEngine, FakeSource, make_info
+from src.web.library_files import LibraryFiles
+from tests.web.fakes import (FakeEngine, FakeIndex, FakeSource, add_library_song, convert_fake, make_info,
+                             read_fake_details, write_fake_clip)
 
 
 @pytest.fixture(scope="session")
@@ -20,20 +22,25 @@ def audio(tmp_path_factory):
 @pytest.fixture
 def fast_clips(monkeypatch):
     """Sustituye el corte del audio, que ya se prueba aparte."""
-    async def write_clip(audio, position, target, speed=1.0):
-        assert audio.is_file()
-        target.write_text(f"{position} {speed}")
+    monkeypatch.setattr("src.web.jobs.extract_clip", write_fake_clip)
+    monkeypatch.setattr("src.web.library_search.extract_clip", write_fake_clip)
 
-    monkeypatch.setattr("src.web.jobs.extract_clip", write_clip)
+
+@pytest.fixture
+def fast_files(monkeypatch):
+    """Sustituye la lectura de la música, que ya se prueba aparte. Cómo se escribe cada archivo: `read_fake_details`."""
+    monkeypatch.setattr("src.web.library.read_details", read_fake_details)
+    monkeypatch.setattr("src.web.library.convert", convert_fake)
 
 
 class Api:
-    """La aplicación en marcha, con descarga y motor simulados."""
+    """La aplicación en marcha, con descarga, motor y biblioteca simulados."""
 
-    def __init__(self, client, source, engine):
+    def __init__(self, client, source, engine, index):
         self.client = client
         self.source = source
         self.engine = engine
+        self.index = index
         self.services = client.app.state.services
 
     def in_loop(self, function, *args):
@@ -47,6 +54,10 @@ class Api:
         info = make_info(external_id, **changes)
         self.source.infos[info.url] = info
         return info.url
+
+    def own(self, path, artist, title):
+        """Pone una canción en la biblioteca, ya indexada."""
+        self.in_loop(lambda: add_library_song(LibraryFiles(self.services.store._database), self.index, path, artist, title))
 
     def wait(self, job_id):
         """Espera a que termine un análisis y devuelve su último estado."""
@@ -74,12 +85,13 @@ def start_api(tmp_path, audio, fast_clips):
     open_clients = []
 
     def start(**settings):
-        source, engine = FakeSource(audio), FakeEngine()
-        app = create_app(Settings(data_dir=tmp_path, **settings), source, {"shazam": engine})
+        source, engine, index = FakeSource(audio), FakeEngine(), FakeIndex()
+        settings = {"data_dir": tmp_path / "data", "host_root": tmp_path / "host", **settings}
+        app = create_app(Settings(**settings), source, {"shazam": engine}, index)
         client = TestClient(app, base_url="http://localhost")
         client.__enter__()
         open_clients.append(client)
-        return Api(client, source, engine)
+        return Api(client, source, engine, index)
 
     yield start
     for client in open_clients:

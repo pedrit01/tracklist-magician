@@ -2,46 +2,21 @@
 Une lo que ha reconocido el motor con el tracklist que publica el autor.
 """
 
-import re
-from dataclasses import dataclass, replace
-from difflib import SequenceMatcher
+from dataclasses import replace
 from math import floor
-from typing import Optional
 
 from src.core.merging import GAP_SECONDS
 from src.core.models import Confidence, EntryKind, ListStatus, Match, TracklistEntry
 from src.core.published import PublishedSong, count_songs
-from src.core.titles import artist_names, normalize, split_version
+from src.core.song_names import SongName
+from src.core.titles import normalize, split_version
 
-# Parecido mínimo entre dos títulos del mismo artista: "Jum-Rat" y "Jump rat"
-SIMILAR_TITLE = 0.8
 # Canciones que tienen que seguir el orden de la lista para fiarse de ella
 MIN_ALIGNED = 2
 # Canciones seguras que, si ninguna está en la lista, demuestran que es de otra cosa
 CONTRADICTING_SONGS = 3
 
 _VARIOUS_ARTISTS = {"various artists", "varios artistas", "va"}
-_PARENTHESES = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
-
-
-@dataclass(frozen=True)
-class _Name:
-    """Artistas y título de una canción, preparados para comparar."""
-
-    artists: frozenset[str]
-    titles: frozenset[str]      # con y sin lo que lleva entre paréntesis
-
-    def has_same_title(self, other: "_Name") -> bool:
-        return not self.titles.isdisjoint(other.titles)
-
-    def is_by_same_artist(self, other: "_Name") -> bool:
-        return not self.artists.isdisjoint(other.artists)
-
-    def is_same_song(self, other: "_Name") -> bool:
-        """Mismo artista y un título igual o casi igual."""
-        return self.is_by_same_artist(other) and (self.has_same_title(other) or any(
-            SequenceMatcher(None, mine, theirs, autojunk=False).ratio() >= SIMILAR_TITLE
-            for mine in self.titles for theirs in other.titles))
 
 
 def combine(entries: list[TracklistEntry], published: list[PublishedSong], duration: float) -> list[TracklistEntry]:
@@ -51,7 +26,7 @@ def combine(entries: list[TracklistEntry], published: list[PublishedSong], durat
     encaja con lo reconocido, solo confirma las canciones que coinciden.
     """
     tracks = [entry for entry in entries if entry.kind is EntryKind.TRACK]
-    detected = [_name(entry.match.artist, entry.title) for entry in tracks]
+    detected = [SongName.of(entry.match.artist, entry.title) for entry in tracks]
     songs, names, aligned = _best_reading(detected, published)
     listed = {index for index, name in enumerate(detected) if any(name.is_same_song(other) for other in names)}
 
@@ -70,28 +45,17 @@ def combine(entries: list[TracklistEntry], published: list[PublishedSong], durat
 
 # --- Comparar ---------------------------------------------------------------------------
 
-def _name(artist: str, title: str) -> _Name:
-    base = split_version(title)[0]
-    titles = {_squash(base), _squash(_PARENTHESES.sub(" ", title))}
-    artists = {_squash(name.removeprefix("dj ")) for name in artist_names(artist)}
-    return _Name(frozenset(artists - {""}), frozenset(titles - {""}))
-
-
-def _squash(text: str) -> str:
-    return normalize(text).replace(" ", "")
-
-
-def _best_reading(detected: list[_Name], published: list[PublishedSong]
-                  ) -> tuple[list[PublishedSong], list[_Name], dict[int, int]]:
+def _best_reading(detected: list[SongName], published: list[PublishedSong]
+                  ) -> tuple[list[PublishedSong], list[SongName], dict[int, int]]:
     """Lee la lista como "Artista - Título" o al revés, según lo que encaje mejor con lo reconocido."""
     readings = []
     for songs in (published, [song.swapped() for song in published]):
-        names = [_name(song.artist, song.title) for song in songs]
+        names = [SongName.of(song.artist, song.title) for song in songs]
         readings.append((songs, names, _align(detected, names)))
     return max(readings, key=lambda reading: len(reading[2]))
 
 
-def _align(detected: list[_Name], names: list[_Name]) -> dict[int, int]:
+def _align(detected: list[SongName], names: list[SongName]) -> dict[int, int]:
     """Mayor secuencia de canciones en el mismo orden en los dos lados: {reconocida: de la lista}."""
     same = [[name.has_same_title(other) or name.is_same_song(other) for other in names] for name in detected]
     # longest[i][j]: canciones en común desde la reconocida i y la publicada j
@@ -122,11 +86,15 @@ def _is_trusted(tracks: list[TracklistEntry], songs: list[PublishedSong], aligne
 
 # --- Lo reconocido -----------------------------------------------------------------------
 
-def _with_listed_artist(track: TracklistEntry, song: PublishedSong, detected: _Name, listed: _Name) -> TracklistEntry:
+def _with_listed_artist(track: TracklistEntry, song: PublishedSong, detected: SongName,
+                        listed: SongName) -> TracklistEntry:
     if detected.is_by_same_artist(listed):
         return track
-    if normalize(track.match.artist) in _VARIOUS_ARTISTS:
+    artist = normalize(track.match.artist)
+    if not artist or artist in _VARIOUS_ARTISTS:
         return replace(track, match=replace(track.match, artist=song.artist))
+    if track.match.library_path:
+        return track    # la grabación es esta, aunque la lista escriba otro artista
     # Es la grabación de otro artista: sus datos no valen para esta
     title, version = split_version(song.title)
     return replace(track, title=title, version=version, match=Match(artist=song.artist, title=song.title))

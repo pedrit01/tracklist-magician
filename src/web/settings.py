@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ("localhost", "127.0.0.1")
     max_duration_hours: float = Field(default=6, gt=0)
 
+    # Carpeta con la música del usuario, tal como se ve en su equipo. Sin ella no hay biblioteca
+    music_dir: Optional[Path] = None
+    # Nombres de las subcarpetas que no se indexan, separados por comas
+    music_exclude: Annotated[tuple[str, ...], NoDecode] = ()
+    # Dónde están los discos del equipo dentro del contenedor
+    host_root: Path = Path("/host")
+
     # Segundos entre peticiones a cada motor. Con 13, Shazam aún rechaza algunas, pero
     # separarlas más hace el análisis más lento (medido: design.md, apartado 5)
     shazam_min_interval: float = Field(default=13, ge=0)
@@ -49,15 +56,34 @@ class Settings(BaseSettings):
         """Audio descargado. Se vacía en cada arranque."""
         return self.data_dir / "tmp"
 
-    @field_validator("allowed_hosts", mode="before")
+    @property
+    def library_dir(self) -> Path:
+        """Índice de la música. Se puede volver a crear."""
+        return self.data_dir / "library"
+
+    @property
+    def mounted_music_dir(self) -> Optional[Path]:
+        """La carpeta de música, vista desde el contenedor."""
+        return self.host_root / self.music_dir.relative_to("/") if self.music_dir else None
+
+    @field_validator("allowed_hosts", "music_exclude", mode="before")
     @classmethod
-    def _split_hosts(cls, value):
-        if not isinstance(value, str):
-            return value
-        hosts = tuple(host.strip().lower() for host in value.split(",") if host.strip())
+    def _split_names(cls, value):
+        return tuple(name.strip() for name in value.split(",") if name.strip()) if isinstance(value, str) else value
+
+    @field_validator("allowed_hosts")
+    @classmethod
+    def _check_hosts(cls, hosts):
         if not hosts:
             raise ValueError("debe tener al menos un nombre")
-        return hosts
+        return tuple(host.lower() for host in hosts)
+
+    @field_validator("music_dir")
+    @classmethod
+    def _check_music_dir(cls, folder):
+        if folder and not folder.is_absolute():
+            raise ValueError("debe ser la ruta completa de la carpeta, empezando por /")
+        return folder
 
 
 def load_settings() -> Settings:

@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import type { Engine, Job } from "../api/types";
 import { count, formatDuration } from "../format";
 import { ErrorMessage } from "./ErrorMessage";
+import { Meter } from "./Meter";
 
 interface Props {
   setId: number;
@@ -23,12 +24,7 @@ export function JobPanel({ setId, job, engine }: Props) {
     <section className="job" aria-label="Progreso del análisis">
       {/* Solo se leen en voz alta los cambios de fase, no cada fragmento */}
       <div role="status"><h2>{phase(job)}</h2></div>
-      {job.status !== "queued" && (
-        <div className="meter" role="progressbar" aria-label={phase(job)} aria-valuemin={0} aria-valuemax={100}
-          aria-valuenow={jobPercent(job)}>
-          <div style={{ width: `${jobPercent(job)}%` }} />
-        </div>
-      )}
+      {job.status !== "queued" && <Meter label={phase(job)} percent={jobPercent(job)} />}
       <p>{details(job, engine)}</p>
       <button type="button" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
         {cancel.isPending ? "Cancelando…" : "Cancelar análisis"}
@@ -41,12 +37,14 @@ export function JobPanel({ setId, job, engine }: Props) {
 /** Avance de la fase actual, de 0 a 100. */
 export function jobPercent(job: Job): number {
   if (job.status === "downloading") return job.download_percent;
+  if (job.library_percent !== null) return job.library_percent;
   return job.clips_total ? Math.floor((100 * job.clips_done) / job.clips_total) : 0;
 }
 
 export function phase(job: Job): string {
   if (job.status === "queued") return "En cola";
-  return job.status === "downloading" ? "Descargando el audio" : "Reconociendo las canciones";
+  if (job.status === "downloading") return "Descargando el audio";
+  return job.library_percent !== null ? "Buscando en tu biblioteca" : "Reconociendo las canciones";
 }
 
 function details(job: Job, engine?: Engine): string {
@@ -56,6 +54,9 @@ function details(job: Job, engine?: Engine): string {
       : `Está en el puesto ${job.queue_position} de la cola.`;
   }
   if (job.status === "downloading") return `${job.download_percent} % descargado`;
+  if (job.library_percent !== null) {
+    return `${job.library_percent} % buscado. Lo que no esté en ella se preguntará a ${engine?.label ?? "el motor"}.`;
+  }
 
   const parts = [
     `${job.clips_done} de ${job.clips_total} fragmentos.`,

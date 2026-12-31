@@ -10,7 +10,7 @@ import logging
 import shutil
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import AsyncIterator, Callable, Iterable, Mapping, Optional, Protocol
+from typing import AsyncIterator, Callable, Collection, Iterable, Mapping, Optional, Protocol
 
 from src.core.combining import combine
 from src.core.merging import build_entries, is_same_song
@@ -25,6 +25,8 @@ from src.sources.downloader import SetInfo
 from src.sources.errors import SourceError
 from src.sources.links import SetLink
 from src.web.errors import ApiError
+from src.web.library import Library
+from src.web.library_search import LibrarySearch
 from src.web.store import JobStatus, Store, StoredJob
 
 logger = logging.getLogger(__name__)
@@ -84,6 +86,7 @@ class LiveProgress:
     """Lo que no se guarda en la base de datos."""
 
     download_percent: int = 0
+    library_percent: Optional[int] = None    # solo mientras se busca en la biblioteca
     tracks_found: int = 0
     waiting: bool = False      # el motor ha pedido ir más despacio
     requests_per_clip: float = 1
@@ -97,10 +100,12 @@ class JobSnapshot:
 
 
 class JobManager:
-    def __init__(self, store: Store, source: AudioSource, engines: Mapping[str, Recognizer], temp_dir: Path):
+    def __init__(self, store: Store, source: AudioSource, engines: Mapping[str, Recognizer], library: Library,
+                 temp_dir: Path):
         self._store = store
         self._source = source
         self._engines = engines
+        self._library = library
         self._temp_dir = temp_dir
         self._worker: Optional[asyncio.Task] = None
         self._current: Optional[asyncio.Task] = None
@@ -239,12 +244,14 @@ class JobManager:
         # Usar la menor mantiene las mismas posiciones al reintentar.
         duration = min(real_duration, info.duration)
         first = first_pass(duration, job.precision)
-        tally = _Tally()
+        library, tally = self._library.search_in(audio), _Tally()
+        await self._search_library(job, library, first)
         await self._recognize(job, audio, first, info.duration, len(first), tally, try_speeds=True)
 
         answered = self._store.answered_clips(job.id)
         entries = build_entries([answered[position] for position in first if position in answered], info.duration)
         second = second_pass(first, entries)
+        await self._search_library(job, library, second)
         await self._recognize(job, audio, second, info.duration, len(first) + len(second), tally,
                               try_speeds=False)
         entries = build_entries(self._store.answered_clips(job.id).values(), info.duration)
@@ -260,6 +267,23 @@ class JobManager:
             return ""       # solo es una ayuda: el análisis puede seguir sin ella
         self._store.save_description(set_id, fetched.description or "")
         return fetched.description or ""
+
+    async def _search_library(self, job: StoredJob, library: Optional[LibrarySearch],
+                              positions: Collection[int]) -> None:
+        """Guarda los fragmentos que reconoce la biblioteca: por ellos no se pregunta al motor."""
+        if library is None or not positions:
+            return
+        self._update_live(library_percent=0)
+        try:
+            matches = await library.find(
+                positions, lambda fraction: self._update_live(library_percent=int(fraction * 100)))
+        except Exception:
+            # El motor puede reconocerlos todos: el análisis sigue sin ella
+            logger.exception("Ha fallado la búsqueda en la biblioteca del análisis %s", job.id)
+            matches = {}
+        for position, match in matches.items():
+            self._store.save_clip(job.id, Clip(position, match))
+        self._update_live(library_percent=None)
 
     async def _recognize(self, job: StoredJob, audio: Path, positions: Iterable[int], duration: float,
                          total: int, tally: _Tally, try_speeds: bool) -> None:

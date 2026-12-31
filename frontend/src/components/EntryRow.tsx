@@ -116,6 +116,9 @@ function Song({ entry }: { entry: Entry }) {
             {recording} {entry.link && <a href={entry.link} target="_blank" rel="noreferrer">Ficha de la canción</a>}
           </p>
         )}
+        {entry.library_path && (
+          <p className="recording"><strong className="owned">En tu biblioteca</strong> {entry.library_path}</p>
+        )}
         <ListNote entry={entry} />
       </div>
     </>

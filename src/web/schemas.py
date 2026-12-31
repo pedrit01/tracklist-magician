@@ -117,6 +117,7 @@ class JobOut(BaseModel):
     error_message: Optional[str]
     queue_position: Optional[int]
     download_percent: int
+    library_percent: Optional[int]     # solo mientras se busca en la biblioteca
     clips_done: int
     clips_total: int
     tracks_found: int
@@ -145,6 +146,8 @@ class EntryOut(BaseModel):
     isrc: Optional[str]
     artwork_url: Optional[str]
     link: Optional[str]
+    # Archivo del usuario, desde la carpeta de música, si se ha reconocido con él
+    library_path: Optional[str]
     # Relación con el tracklist del autor. None si no hay o no encaja
     list_status: Optional[ListStatus]
     edited: bool
@@ -180,6 +183,29 @@ class SetOut(SetInfoOut):
     identified_percent: Optional[int]
     published_count: int               # canciones del tracklist de la descripción
     entries: list[EntryOut]
+
+
+class LibraryUpdateOut(Schema):
+    files_done: int
+    files_total: Optional[int]         # None mientras se recorre la carpeta
+    seconds_left: Optional[int]
+
+
+class LibraryProblemOut(Schema):
+    code: str
+    message: str
+
+
+class LibraryOut(Schema):
+    folder: Optional[str]              # None si no se ha configurado
+    is_available: bool                 # el disco está conectado
+    songs: int
+    pending: int
+    skipped: int
+    unreadable: int
+    updated_at: Optional[str]
+    update: Optional[LibraryUpdateOut]
+    problem: Optional[LibraryProblemOut]
 
 
 class MatchOut(BaseModel):

@@ -24,6 +24,10 @@ def summary(entries):
     return "".join(entry.title or NOTHING for entry in entries)
 
 
+def from_library(artist, title):
+    return Match(artist, title, library_path=f"{artist}/{title}.mp3")
+
+
 # --- Unir ----------------------------------------------------------------------
 
 def test_long_track_is_one_entry():
@@ -182,3 +186,38 @@ def test_entries_are_ordered_and_cover_the_set(seed):
     tracks = [entry for entry in entries if entry.kind is EntryKind.TRACK]
     assert {(track.position, track.title) for track in tracks} <= detected
     assert sum(track.detections for track in tracks) <= len(detected)
+
+
+# --- Biblioteca y motor ------------------------------------------------------------
+
+REASON = from_library("Ian Van Dahl", "Reason (Extended Mix)")
+
+
+@pytest.mark.parametrize("matches", [
+    [REASON, REASON, Match("Ian Van Dahl", "Reason")],
+    [Match("Ian Van Dahl", "Reason (Radio Edit)"), REASON, Match("Ian van Dahl", "Reason")],
+    [Match("Ian Van Dahl", "Reasons"), REASON, REASON],
+])
+def test_the_engine_gives_another_version_of_a_file(matches):
+    [entry] = build_entries([Clip(30 * index, match) for index, match in enumerate(matches)], 90)
+    assert (entry.position, entry.detections, entry.title, entry.version) == (0, 3, "Reason", "Extended Mix")
+    assert entry.match.library_path == REASON.library_path
+
+
+@pytest.mark.parametrize("other", [Match("Diamond", "Reason"), Match("Ian Van Dahl", "Castles In The Sky")])
+def test_another_song_of_the_engine_is_not_joined_to_a_file(other):
+    assert len(build_entries([Clip(0, REASON), Clip(30, REASON), Clip(60, other)], 90)) == 2
+
+
+def test_one_detection_of_the_library_is_sure():
+    [first, second] = build_entries([Clip(0, REASON), Clip(30, Match("B", "Otra"))], 60)
+    assert (first.confidence, second.confidence) == (Confidence.SURE, Confidence.DOUBTFUL)
+
+
+def test_only_the_library_can_correct_the_library():
+    around, other = Match("A", "Uno"), Match("B", "Dos")
+    around_file, other_file = from_library("A", "Uno"), from_library("B", "Dos")
+    titles = {(first, middle): [entry.title for entry in build_entries([Clip(0, first), Clip(30, middle), Clip(60, first)], 90)]
+              for first in (around, around_file) for middle in (other, other_file)}
+    assert titles == {(around, other): ["Uno"], (around, other_file): ["Uno", "Dos", "Uno"],
+                      (around_file, other): ["Uno"], (around_file, other_file): ["Uno"]}

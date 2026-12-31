@@ -4,12 +4,13 @@ import { Link, useNavigate } from "react-router";
 
 import { api } from "../api/client";
 import { type AnalysisChoice, type Engines, type Preview, isActive } from "../api/types";
-import { AnalysisOptions, CostNotice, duration, findEstimate } from "../components/AnalysisOptions";
+import { AnalysisOptions, CostNotice, LibraryNotice, duration, findEstimate } from "../components/AnalysisOptions";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { SetList, Thumbnail } from "../components/SetList";
 import { PLATFORM_NAMES, PRECISION_NAMES, formatDuration } from "../format";
 import { useDebounced } from "../hooks/useDebounced";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useIndexedSongs } from "../hooks/useLibrary";
 
 const LOOKS_LIKE_A_LINK = /^https?:\/\/[^\s/]+\.[^\s/]+\/\S+$/i;
 
@@ -86,6 +87,7 @@ interface FoundSetProps {
 function FoundSet({ preview, engines, choice, onChange, busy }: FoundSetProps) {
   const engine = engines.engines.find((item) => item.name === choice.engine);
   const estimate = findEstimate(preview.estimates, choice);
+  const songs = useIndexedSongs();
   const data = [preview.channel, PLATFORM_NAMES[preview.platform], formatDuration(preview.duration)];
 
   return (
@@ -101,7 +103,8 @@ function FoundSet({ preview, engines, choice, onChange, busy }: FoundSetProps) {
           </>
         ) : (
           <>
-            <p>{duration(engine, estimate)} Puedes cerrar la página: el análisis sigue solo.</p>
+            <LibraryNotice />
+            <p>{duration(engine, estimate, songs)} Puedes cerrar la página: el análisis sigue solo.</p>
             <CostNotice engine={engine} estimate={estimate} />
             <button type="submit" className="primary" disabled={busy || estimate?.over_limit}>
               {busy ? "Preparando el análisis…" : "Analizar"}

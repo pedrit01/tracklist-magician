@@ -5,8 +5,8 @@ Duración y fragmentos del audio descargado, con ffmpeg.
 from pathlib import Path
 
 from src.core.sampling import CLIP_SECONDS, ORIGINAL_SPEED
+from src.process import running
 from src.sources.errors import SourceError
-from src.sources.process import running
 
 CLIP_RATE = 44100
 

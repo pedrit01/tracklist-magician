@@ -11,7 +11,7 @@ from typing import Optional
 
 @dataclass(frozen=True)
 class Match:
-    """Canción que ha devuelto un motor, tal como la escribe él."""
+    """Canción que ha devuelto un motor, tal como la escribe él, o un archivo de la biblioteca."""
 
     artist: str
     title: str                       # puede llevar la versión: "Heroes (DJ Juanma Remix)"
@@ -20,11 +20,13 @@ class Match:
     isrc: Optional[str] = None
     artwork_url: Optional[str] = None
     link: Optional[str] = None
+    # Solo si se ha reconocido con la biblioteca: su archivo, desde la carpeta de música
+    library_path: Optional[str] = None
 
 
 @dataclass(frozen=True)
 class Clip:
-    """Fragmento ya consultado. Sin `match`, el motor no lo ha reconocido."""
+    """Fragmento ya consultado. Sin `match`, no se ha reconocido."""
 
     position: int
     match: Optional[Match] = None

@@ -57,6 +57,8 @@ export interface Job {
   error_message: string | null;
   queue_position: number | null;
   download_percent: number;
+  /** Solo mientras se busca en la biblioteca. */
+  library_percent: number | null;
   clips_done: number;
   clips_total: number;
   tracks_found: number;
@@ -77,6 +79,8 @@ export interface Entry {
   isrc: string | null;
   artwork_url: string | null;
   link: string | null;
+  /** Archivo del usuario, desde su carpeta de música, si se ha reconocido con él. */
+  library_path: string | null;
   /** Relación con el tracklist del autor. Null si no hay o no encaja. */
   list_status: "listed" | "unlisted" | "proposed" | "proposed_nearby" | null;
   edited: boolean;
@@ -94,6 +98,28 @@ export interface SetDetail extends SetInfo {
   identified_percent: number | null;
   published_count: number;
   entries: Entry[];
+}
+
+export interface LibraryUpdate {
+  files_done: number;
+  /** Null mientras se recorre la carpeta. */
+  files_total: number | null;
+  seconds_left: number | null;
+}
+
+export interface Library {
+  /** Null si no se ha configurado. */
+  folder: string | null;
+  /** El disco está conectado. */
+  is_available: boolean;
+  songs: number;
+  pending: number;
+  skipped: number;
+  unreadable: number;
+  updated_at: string | null;
+  update: LibraryUpdate | null;
+  /** Por qué se detuvo la última actualización. */
+  problem: { code: string; message: string } | null;
 }
 
 export interface SongMatch {

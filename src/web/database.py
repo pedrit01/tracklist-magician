@@ -85,6 +85,26 @@ MIGRATIONS: tuple[str, ...] = (
     ALTER TABLE entries ADD COLUMN list_status TEXT
         CHECK (list_status IN ('listed', 'unlisted', 'proposed', 'proposed_nearby'));
     """,
+    """
+    CREATE TABLE library_files (
+        -- También es el número de la canción en el índice, así que no se reutiliza
+        id             INTEGER PRIMARY KEY AUTOINCREMENT,
+        path           TEXT NOT NULL UNIQUE,    -- desde la carpeta de música
+        size           INTEGER NOT NULL,
+        modified       INTEGER NOT NULL,        -- segundos
+        -- Tal como están en el archivo: el nombre de la canción se saca al reconocerla
+        artist_tag     TEXT NOT NULL DEFAULT '',
+        title_tag      TEXT NOT NULL DEFAULT '',
+        status         TEXT NOT NULL DEFAULT 'pending'
+                           CHECK (status IN ('pending', 'indexed', 'skipped', 'unreadable'))
+    );
+    -- Actualizaciones de la biblioteca que han terminado. Solo se guarda la última
+    CREATE TABLE library_updates (
+        finished_at    TEXT NOT NULL
+    );
+    -- Archivo de la biblioteca con el que se ha reconocido la canción
+    ALTER TABLE entries ADD COLUMN library_path TEXT;
+    """,
 )
 
 

@@ -1,5 +1,6 @@
 import type {
-  AnalysisChoice, ArchivePage, ArchiveQuery, Engines, Entry, ExportFormat, Health, Job, Preview, SetDetail, SongFields,
+  AnalysisChoice, ArchivePage, ArchiveQuery, Engines, Entry, ExportFormat, Health, Job, Library, Preview, SetDetail,
+  SongFields,
 } from "./types";
 
 /** Error de la API, con su mensaje para el usuario. El estado 0 es que no hay conexión. */
@@ -14,6 +15,8 @@ const TIMEOUT_MS = 15_000;
 const HEALTH_TIMEOUT_MS = 5_000;
 // Consultar la sesión en su plataforma puede tardar hasta 30 segundos
 const PLATFORM_TIMEOUT_MS = 60_000;
+// Al cancelar se espera a que pare el trabajo en curso
+const CANCEL_TIMEOUT_MS = 30_000;
 
 interface Options {
   method?: string;
@@ -72,8 +75,7 @@ export const api = {
 
   analyzeAgain: (id: number, choice: Partial<AnalysisChoice> = {}, discardEdits = false) =>
     json<Job>(`/api/sets/${id}/jobs`, { method: "POST", body: { ...choice, discard_edits: discardEdits } }),
-  // Al cancelar se espera a que pare el análisis en curso
-  cancelJob: (id: number) => json<Job>(`/api/jobs/${id}/cancel`, { method: "POST", timeout: 30_000 }),
+  cancelJob: (id: number) => json<Job>(`/api/jobs/${id}/cancel`, { method: "POST", timeout: CANCEL_TIMEOUT_MS }),
   jobEventsUrl: (id: number) => `/api/jobs/${id}/events`,
 
   addEntry: (setId: number, song: SongFields) =>
@@ -82,6 +84,11 @@ export const api = {
   confirmEntry: (id: number) => json<Entry>(`/api/entries/${id}`, { method: "PATCH", body: { confirmed: true } }),
   removeEntry: (id: number) => request(`/api/entries/${id}`, { method: "DELETE" }),
   restoreEntry: (id: number) => json<Entry>(`/api/entries/${id}/restore`, { method: "POST" }),
+
+  library: () => json<Library>("/api/library"),
+  unreadableFiles: () => json<string[]>("/api/library/unreadable"),
+  updateLibrary: () => json<Library>("/api/library/update", { method: "POST" }),
+  cancelLibraryUpdate: () => json<Library>("/api/library/cancel", { method: "POST", timeout: CANCEL_TIMEOUT_MS }),
 
   exportUrl: (setId: number, format: ExportFormat, includeDoubtful = true) =>
     `/api/sets/${setId}/export${query({ format, include_doubtful: includeDoubtful })}`,

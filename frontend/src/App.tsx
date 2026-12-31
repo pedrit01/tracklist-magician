@@ -4,6 +4,7 @@ import { Link, NavLink, Route, Routes, useLocation } from "react-router";
 import { useIsOffline } from "./hooks/useHealth";
 import { ArchivePage } from "./pages/ArchivePage";
 import { HomePage } from "./pages/HomePage";
+import { LibraryPage } from "./pages/LibraryPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SetPage } from "./pages/SetPage";
 
@@ -29,6 +30,7 @@ export function App() {
         <nav aria-label="Principal">
           <NavLink to="/" end>Analizar</NavLink>
           <NavLink to="/sesiones">Sesiones</NavLink>
+          <NavLink to="/biblioteca">Biblioteca</NavLink>
         </nav>
       </header>
       <div role="status" className="connection">
@@ -39,6 +41,7 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/sesiones" element={<ArchivePage />} />
           <Route path="/sesiones/:id" element={<SetPage />} />
+          <Route path="/biblioteca" element={<LibraryPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
