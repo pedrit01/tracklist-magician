@@ -65,7 +65,7 @@ docker/e2e.sh              # Playwright + axe against the real app with a script
 docker/e2e.sh tracklist    # a single spec file
 ```
 
-The production image (`Dockerfile`, `docker-compose.yml`) runs as an unprivileged user on a read-only filesystem: only `/data` and `/tmp` are writable. `docker compose up -d --build` serves it on the same port 8001.
+The production image (`Dockerfile`, `docker-compose.yml`) runs as an unprivileged user on a read-only filesystem: only `/data` and `/tmp` are writable. `docker compose up -d` serves the published image of the version pinned in `docker-compose.yml`, and `docker compose up -d --build` builds and serves the working copy, on the same port 8001. To release, follow "Publicar una versión" in `README.md`.
 
 To serve the built interface, add `-e TLM_STATIC_DIR=/app/frontend/dist` to the API command. To use a music library, add `-v /Volumes:/host/Volumes:ro -e TLM_MUSIC_DIR=/Volumes/<disk>/<folder>`.
 

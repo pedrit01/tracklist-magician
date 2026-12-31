@@ -4,10 +4,13 @@
 #
 # Después abre http://localhost:8001. La configuración opcional va en un archivo
 # .env junto a este; el README explica cada variable.
+#
+# Descarga la imagen publicada de esta versión y, si no puede, la construye. Para
+# construirla con el código de esta carpeta: docker compose up -d --build
 services:
   tracklist-magician:
+    image: ghcr.io/pedrit01/tracklist-magician:0.0.1
     build: .
-    image: tracklist-magician
     container_name: tracklist-magician
     restart: unless-stopped
     # Solo accesible desde este equipo: la aplicación no tiene login.
