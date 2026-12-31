@@ -27,9 +27,10 @@ echo "$SHA256  olaf.tar.gz" | sha256sum --check --quiet
 tar -xzf olaf.tar.gz
 
 install -m 755 olaf /usr/local/bin/olaf
-# El programa es AGPL-3.0 e incluye otros: su licencia tiene que ir con él
+# El programa es AGPL-3.0 e incluye otros: sus licencias y la dirección de su código tienen que ir con él
 licenses=/usr/share/doc/olaf
 mkdir -p "$licenses"
 cp -r LICENSE COPYING.* FFmpeg.md LMDB-* vendor "$licenses/"
+echo "Código fuente de Olaf $VERSION: https://github.com/JorenSix/Olaf/tree/v$VERSION" > "$licenses/SOURCE"
 cd /
 rm -r "$folder"

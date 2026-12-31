@@ -12,7 +12,7 @@ cd tracklist-magician
 docker compose up -d
 ```
 
-Abre http://localhost:8001. La primera vez tarda un poco más, porque construye la imagen.
+Abre http://localhost:8001. La primera vez tarda un poco más, porque descarga la imagen, de unos 330 MB.
 
 Para pararla, `docker compose down`. Las sesiones se guardan en la carpeta `data/` y siguen ahí al volver a arrancar.
 
@@ -96,12 +96,12 @@ Las plataformas cambian a menudo y las descargas pueden dejar de funcionar. Ento
 
 ```bash
 git pull
-docker compose up -d --build
+docker compose up -d
 ```
 
-Tus sesiones y correcciones se conservan.
+Tus sesiones y correcciones se conservan. En [CHANGELOG.md](CHANGELOG.md) está lo que cambia en cada versión.
 
-Si no hay una versión nueva de la aplicación, puedes actualizar solo el componente de descarga: en `requirements.txt`, cambia el número de la línea de `yt-dlp` por el de su [última versión](https://pypi.org/project/yt-dlp/) y repite el segundo comando. En http://localhost:8001/api/health se ve la versión en uso.
+Si no hay una versión nueva de la aplicación, puedes actualizar solo el componente de descarga: en `requirements.txt`, cambia el número de la línea de `yt-dlp` por el de su [última versión](https://pypi.org/project/yt-dlp/) y construye la imagen en tu equipo con `docker compose up -d --build`. En http://localhost:8001/api/health se ve la versión en uso.
 
 ## Copia de seguridad
 
@@ -131,7 +131,7 @@ Las condiciones de estas plataformas pueden no permitir la descarga del audio, n
 
 ## Programas incluidos
 
-La imagen incluye [Olaf](https://github.com/JorenSix/Olaf) 4.3.1, de Joren Six, con licencia AGPL-3.0. Es el programa que crea el índice de tu música y busca en él. La aplicación lo ejecuta aparte y sin modificarlo; sus licencias están en `/usr/share/doc/olaf` dentro de la imagen.
+La imagen incluye [Olaf](https://github.com/JorenSix/Olaf) 4.3.1, de Joren Six, con licencia AGPL-3.0. Es el programa que crea el índice de tu música y busca en él. La aplicación lo ejecuta aparte y sin modificarlo. Su código fuente está en [su repositorio](https://github.com/JorenSix/Olaf/tree/v4.3.1), y sus licencias, en `/usr/share/doc/olaf` dentro de la imagen.
 
 ## Desarrollo
 
@@ -144,11 +144,7 @@ docker run --rm -v "$PWD/frontend":/app -v tlm-node-modules:/app/node_modules -w
 docker/e2e.sh
 ```
 
-La imagen se puede construir para Apple Silicon y para Intel:
-
-```bash
-docker buildx build --platform linux/arm64,linux/amd64 .
-```
+Para usar la aplicación con el código de la carpeta, en vez de la versión publicada, ejecuta `docker compose up -d --build`. Para volver a la publicada, `docker compose pull` y `docker compose up -d`.
 
 ### Comprobación de las plataformas
 
@@ -171,3 +167,30 @@ docker run --rm -v "$PWD/tests/compat":/check:ro -v "$PWD/../fake-music-hunter":
   -w /fmh tlm-dev python /check/check_fake_music_hunter.py read /out
 docker volume rm tlm-compat
 ```
+
+### Publicar una versión
+
+1. En una rama, cambia el número en `src/__init__.py`, `frontend/package.json`, `frontend/package-lock.json` y `docker-compose.yml`, añade la versión a `CHANGELOG.md` y reescribe `RELEASE_NOTES.md`. Una prueba comprueba que el número es el mismo en todos.
+2. Fusiona la rama en `develop`, y `develop` en `main`.
+3. Etiqueta `main` y publica la imagen y la versión. La imagen se construye con el código de la etiqueta en GitHub, no con el de tu carpeta. `gh` necesita el permiso `write:packages`.
+
+   ```bash
+   version=X.Y.Z
+   git checkout main && git pull
+   git tag -a "Version-$version" -m "Tracklist Magician $version"
+   git push origin "Version-$version"
+
+   gh auth token | docker login ghcr.io -u pedrit01 --password-stdin
+   docker buildx build --push --platform linux/arm64,linux/amd64 \
+     -t "ghcr.io/pedrit01/tracklist-magician:$version" \
+     -t ghcr.io/pedrit01/tracklist-magician:latest \
+     "https://github.com/pedrit01/tracklist-magician.git#Version-$version"
+
+   gh release create "Version-$version" --title "Tracklist Magician $version" --notes-file RELEASE_NOTES.md
+   ```
+
+4. Avanza `develop` hasta `main`, para que también tenga la etiqueta:
+
+   ```bash
+   git checkout develop && git merge --ff-only main && git push
+   ```
