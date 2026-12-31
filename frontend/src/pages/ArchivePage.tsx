@@ -18,9 +18,9 @@ const ORDERS: Record<string, { label: string; sort: string; order: string }> = {
   cortas: { label: "Más cortas", sort: "duration", order: "asc" },
 };
 
-/** Todas las sesiones. La búsqueda y los filtros están en la dirección de la página. */
+/** Todas las sesiones, con su resultado. La búsqueda y los filtros están en la dirección de la página. */
 export function ArchivePage() {
-  useDocumentTitle("Sesiones");
+  useDocumentTitle("Historial");
   const [params, setParams] = useSearchParams();
   const text = params.get("buscar") ?? "";
   const platform = params.get("plataforma") ?? "";
@@ -51,7 +51,7 @@ export function ArchivePage() {
 
   return (
     <>
-      <h1>Sesiones</h1>
+      <h1>Historial</h1>
       <search className="filters">
         <SearchField value={text} onChange={(value) => change("buscar", value, true)} />
         <Select label="Plataforma" value={platform} onChange={(value) => change("plataforma", value)}

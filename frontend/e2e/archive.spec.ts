@@ -87,6 +87,11 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.getByRole("heading", { name: "El análisis ha fallado" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Cómo actualizar/ })).toHaveAttribute("href", /#actualizar$/);
     await check();
+    await page.goBack();
+    await check();
+    await page.getByRole("link", { name: "Una sesión que se quedó a medias" }).click();
+    await expect(rows(page).last()).toContainText("Sin analizar");
+    await check();
   });
 }
 

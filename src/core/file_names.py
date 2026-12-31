@@ -12,6 +12,9 @@ from pathlib import PurePosixPath
 
 from src.core.titles import normalize, split_version
 
+# Guion entre el artista y el título. Los nombres copiados de Discogs lo llevan largo y con una
+# marca invisible delante: "Lash \u200e– It's Over Now"
+_SEPARATOR = re.compile(r"\s\u200e?[-–—]\s")
 # Lo que puede ir delante del nombre
 _PREFIX = re.compile(r"""
     \s*(?:
@@ -28,10 +31,11 @@ _PACKED_NAME = re.compile(r"(?=.*_|\d{2,3}-)\S+")
 _UPLOADER = re.compile(r"-[a-z0-9]{2,8}$", re.IGNORECASE)
 
 _EXTENSION = re.compile(r"\.(?:mp3|wav|flac|aiff?|m4a|ogg)$", re.IGNORECASE)
-# Calidad del archivo, al final del título: "Chawicha -320", "Sky (WEB)"
+# Calidad del archivo o año, al final del título: "Chawicha -320", "Sky (WEB)", "Automatik (2008)"
 _BITRATE = r"(?:320|256|192|128)\s*(?:kbps|kbs|kb)?"
-_FILE_QUALITY = re.compile(
-    rf"\s*(?:-\s?{_BITRATE}|[(\[]\s*(?:{_BITRATE}|wav|flac|mp3|web|vinyl|explicit)\s*[)\]])$", re.IGNORECASE)
+_FILE_DETAIL = re.compile(
+    rf"\s*(?:-\s?{_BITRATE}|[(\[]\s*(?:{_BITRATE}|(?:19|20)\d\d|wav|flac|mp3|web|vinyl|explicit)\s*[)\]])$",
+    re.IGNORECASE)
 # Número con el que Discogs distingue a dos artistas que se llaman igual: "DJ Alex (5)"
 _NAMESAKE_NUMBER = re.compile(r"\s*\(\d{1,3}\)")
 
@@ -51,8 +55,7 @@ def read_song_name(file_name: str, artist: str = "", title: str = "") -> tuple[s
         file_name: nombre del archivo, sin la carpeta.
         artist, title: sus etiquetas, vacías si no las tiene.
     """
-    # macOS puede guardar las tildes aparte de su letra
-    file_name, artist, title = (unicodedata.normalize("NFC", text) for text in (file_name, artist, title))
+    file_name, artist, title = (_with_usual_characters(text) for text in (file_name, artist, title))
     file_artist, file_title = _from_file_name(file_name)
     if _clean(artist) == _clean(title):
         artist = ""     # las dos etiquetas llevan el nombre entero
@@ -60,13 +63,18 @@ def read_song_name(file_name: str, artist: str = "", title: str = "") -> tuple[s
     was_cut = len(title) == _OLD_TAG_LENGTH
     if " - " in title:
         artist, title = _without_artist(artist, title, file_artist)
-    file_title, title = _without_quality(file_title), _without_quality(title)
+    file_title, title = _without_detail(file_title), _without_detail(title)
     if _is_filler(title) or (file_artist and _is_another_song(title, file_title, file_name)):
         # El artista de una etiqueta equivocada tampoco es de fiar
         artist, title = file_artist or artist, file_title
     elif _is_shorter(title, file_title, was_cut):
         title = file_title
     return artist or file_artist, title
+
+
+def _with_usual_characters(text: str) -> str:
+    # macOS puede guardar las tildes aparte de su letra
+    return _SEPARATOR.sub(" - ", unicodedata.normalize("NFC", text))
 
 
 def _from_file_name(file_name: str) -> tuple[str, str]:
@@ -105,8 +113,8 @@ def _artist(text: str) -> str:
     return "" if normalize(artist) in _FILLER_ARTISTS or _is_filler(artist) else artist
 
 
-def _without_quality(title: str) -> str:
-    return _FILE_QUALITY.sub("", title) or title
+def _without_detail(title: str) -> str:
+    return _FILE_DETAIL.sub("", title) or title
 
 
 def _clean(text: str) -> str:

@@ -9,8 +9,8 @@ from src.core.sampling import SPEEDS, Precision, first_pass, max_requests
 from src.web.errors import ApiError
 from src.web.settings import Settings
 
-# Medido en una sesión real: Shazam rechaza algunas peticiones y hay que repetirlas
-SHAZAM_SECONDS_PER_REQUEST = 19
+# Shazam contesta 3 peticiones por minuto, por poco que se separen
+SHAZAM_SECONDS_PER_REQUEST = 20
 
 
 @dataclass(frozen=True)

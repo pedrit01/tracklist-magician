@@ -12,9 +12,9 @@ from tests.web.fakes import (FakeEngine, FakeIndex, FakeSource, add_library_song
 
 @pytest.fixture(scope="session")
 def audio(tmp_path_factory):
-    """Cinco minutos de silencio."""
+    """Cinco minutos de un tono."""
     path = tmp_path_factory.mktemp("audio") / "audio.wav"
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=8000:cl=mono", "-t", "300", str(path)],
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=sample_rate=8000:duration=300", str(path)],
                    check=True)
     return path
 
@@ -22,8 +22,9 @@ def audio(tmp_path_factory):
 @pytest.fixture
 def fast_clips(monkeypatch):
     """Sustituye el corte del audio, que ya se prueba aparte."""
-    monkeypatch.setattr("src.web.jobs.extract_clip", write_fake_clip)
-    monkeypatch.setattr("src.web.library_search.extract_clip", write_fake_clip)
+    for module in ("src.web.jobs", "src.web.library_search"):
+        monkeypatch.setattr(f"{module}.extract_clip", write_fake_clip)
+        monkeypatch.setattr(f"{module}.has_sound", lambda clip: True)
 
 
 @pytest.fixture

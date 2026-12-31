@@ -151,7 +151,8 @@ legend { padding: 0; font-weight: 620; }
 .matches { margin-top: 0.4rem; padding-left: 0.75rem; border-left: 3px solid var(--accent); }
 
 .filters { display: grid; grid-template-columns: 1fr repeat(3, 10rem); gap: 0.75rem; margin-block: 1.25rem; }
-.pages { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.5rem; }
+.pages { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.5rem; text-align: center; text-wrap: balance; }
+.pages button { flex: none; }
 .total { min-height: 1.5rem; }
 
 /* --- Sesión --- */
@@ -188,6 +189,8 @@ legend { padding: 0; font-weight: 620; }
 .block-doubtful { background-color: var(--doubt); color: #2b1c00; }
 .block-edited { background-color: var(--edited); }
 .block-gap { background: repeating-linear-gradient(135deg, var(--line) 0 2px, transparent 2px 8px); background-clip: padding-box; }
+/* Todavía en blanco: el análisis no ha llegado */
+.block-pending { background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .scale { position: relative; height: 1.5rem; color: var(--muted); font-size: 0.8rem; font-stretch: var(--narrow); }
 .scale span { position: absolute; padding-left: 0.25rem; border-left: 1px solid var(--control); }
 
@@ -215,7 +218,7 @@ legend { padding: 0; font-weight: 620; }
 .entry-sure .icon, .entry-confirmed .icon { color: var(--accent); }
 .entry-edited .state { color: var(--edited); }
 .entry-doubtful .state { color: var(--doubt-text); font-weight: 620; }
-.entry-gap .song-title { color: var(--muted); font-weight: 420; }
+:is(.entry-gap, .entry-pending) .song-title { color: var(--muted); font-weight: 420; }
 .entry > .actions { min-width: 12rem; justify-content: flex-end; }
 .entry > [role="alert"] { grid-column: 1 / -1; }
 

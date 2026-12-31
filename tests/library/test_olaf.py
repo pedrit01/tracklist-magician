@@ -71,6 +71,10 @@ def test_clip_without_matches(index, songs, tmp_path):
     assert found and not nothing
 
 
+def test_nothing_to_search(index):
+    assert asyncio.run(index.search({})) == {}
+
+
 def test_unreadable_files_do_not_stop_the_rest(index, songs, tmp_path):
     text = tmp_path / "error: DatabaseOpenFailed.mp3"
     text.write_text("Esto no es una canción")

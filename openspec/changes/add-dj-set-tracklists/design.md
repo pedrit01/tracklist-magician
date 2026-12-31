@@ -24,9 +24,18 @@ Lo que condiciona el diseño:
 **Non-Goals:**
 
 - Varios procesos o usuarios a la vez.
-- Corregir cambios de velocidad o tono del DJ. Se medirá cuánto afecta (tarea 9.3) antes de plantear otro cambio.
-- Aprovechar los tracklists escritos en la descripción de la sesión.
+- Corregir cambios de velocidad o tono del DJ. Lo hace después el cambio `recognize-sped-up-songs`.
+- Aprovechar los tracklists escritos en la descripción de la sesión. Lo hace después `use-published-tracklist`.
 - Compartir código con FMH mediante un paquete común.
+
+## Mediciones
+
+Sesiones reales del 31 de diciembre de 2026, con precisión normal (tareas 9.3 y 9.4).
+
+- **SoundCloud**, 59 minutos de hardcore cantado, con 20 canciones publicadas. Solo con Shazam, tardó 42 minutos y contestó 124 peticiones, sin perder ningún fragmento. Reconoció 115 de 118 y las 20 canciones. Dos entradas eran equivocadas, una de ellas dada por segura, y otras seis repetían canciones de la lista con otro título o en otra versión.
+- **Mixcloud**, 62 minutos de hardcore antiguo, que Shazam apenas conoce: 2,5 peticiones por fragmento. Tras 64 minutos falló porque Shazam limitaba las peticiones, con 72 de 124 fragmentos. Al continuarlo siguió donde estaba, y el usuario decidió pararlo con 104. De esta prueba salen la espera de 5 minutos del apartado 5 y el cambio `keep-partial-results`.
+- **YouTube**, tres sesiones con la biblioteca del usuario y Shazam: están en `recognize-from-library`.
+- **fake-music-hunter** 2.5.0 leyó el Excel y el CSV de la sesión de SoundCloud sin ajustar las columnas. Buscó sus 31 entradas en 76 segundos: 5 estaban en la biblioteca y 26 no.
 
 ## Decisions
 
@@ -88,9 +97,9 @@ class Engine(Protocol):
 - **Shazam**: ShazamIO envía una huella, no el audio. Se deja `max_skew` sin activar, porque también descarta la música con la velocidad cambiada, algo habitual en una sesión.
 - **AudD**: usa el punto de acceso estándar, una petición por fragmento. El de audios largos cobra igual por cada 12 s, pero obligaría a un segundo flujo de muestreo, progreso y reintento.
 
-`pacing.py` envuelve cualquier motor: intervalo mínimo entre peticiones (Shazam 13 s y AudD 0,2 s, configurable) y peticiones de una en una. Si el motor pide parar, espera 5, 10, 20 y 40 s con variación aleatoria, o lo que indique `Retry-After`, hasta 5 intentos; si pide más de 5 minutos, el análisis falla y se puede reintentar. Un fallo de red se repite solo dos veces, tras 2 y 4 s, para no tardar media hora en descubrir que el motor está caído.
+`pacing.py` envuelve cualquier motor: intervalo mínimo entre peticiones (Shazam 20 s y AudD 0,2 s, configurable) y peticiones de una en una. Si el motor pide parar, espera 5, 10, 20, 40, 80 y 160 s con variación aleatoria, o lo que indique `Retry-After`. Tras 7 intentos, unos 5 minutos, el análisis falla y se puede reintentar; también si pide más de 5 minutos de una vez. Un fallo de red se repite solo dos veces, tras 2 y 4 s, para no tardar media hora en descubrir que el motor está caído.
 
-El intervalo de Shazam se midió en la fase 4: con 1,5 s y con 4 s rechaza la cuarta petición, sin `Retry-After`, y los usuarios de ShazamIO hablan de unas 5 por minuto (PR 82 de ese proyecto). Con 13 s, en 15 minutos de una sesión real rechazó 17 veces en 34 fragmentos, pero las esperas lo absorbieron sin perder ninguno, a unos 19 s reales por fragmento. Con 20 s, en una prueba corta de 5 fragmentos, siguió rechazando (2 veces) y salió a unos 24 s por fragmento, así que se queda en 13. No se cambia de identidad ni de dirección para esquivarlo. ShazamIO repite por su cuenta hasta 20 veces, también ante un 429, así que se sustituye su cliente HTTP por uno propio que hace un solo intento.
+Shazam admite 3 peticiones por minuto y rechaza las demás, sin `Retry-After`. Medido en las sesiones de la tarea 9.3: con 13 s entre peticiones contestó 124 en 41 minutos y rechazó unas 60; con 20 s contestó 83 al mismo ritmo, sin ningún rechazo. A ratos admite menos: durante 8 minutos contestó 5 y rechazó 15. En un rato así falló, tras una hora de trabajo, un análisis que se rendía a los 5 intentos, unos 100 segundos; de ahí los 5 minutos. No se cambia de identidad ni de dirección para esquivarlo. ShazamIO repite por su cuenta hasta 20 veces, también ante un 429, así que se sustituye su cliente HTTP por uno propio que hace un solo intento.
 
 ### 6. Guardar cada fragmento respondido
 
@@ -176,7 +185,7 @@ La separación de versión reproduce la idea de `normalize.py` de FMH, con una d
 - React, TanStack Query y React Router. La búsqueda, los filtros y la página del archivo están en la dirección, así que volver atrás no necesita código propio.
 - `useLiveSet` sigue el progreso por SSE y, si se corta, consulta la sesión cada 2 s. Un aviso general aparece si `/api/health` falla (se consulta cada 10 s, con 5 s de límite).
 - La sesión se dibuja como una tira en la que cada canción ocupa lo que dura. Es un atajo para el ratón: se oculta a los lectores de pantalla porque la lista dice lo mismo.
-- El tiempo estimado sale de los 19 s por petición medidos con Shazam. De AudD no se promete ninguno hasta medirlo.
+- El tiempo estimado sale de los 20 s por petición medidos con Shazam. De AudD no se promete ninguno hasta medirlo.
 - La tipografía (Archivo) va incluida: la página no pide nada a otros servidores, salvo las miniaturas y carátulas, que vienen de cada plataforma. Una política de contenido (CSP) lo garantiza.
 - Las pruebas con navegador usan la aplicación real con un motor simulado (`docker/e2e.sh`).
 
@@ -193,7 +202,7 @@ No hay login, así que las barreras son: puerto publicado solo en `127.0.0.1`, l
 | `TLM_STATIC_DIR` | vacío: solo API. La imagen lo apunta a la interfaz compilada |
 | `TLM_ALLOWED_HOSTS` | `localhost,127.0.0.1` |
 | `TLM_MAX_DURATION_HOURS` | `6` |
-| `TLM_SHAZAM_MIN_INTERVAL` | `13` (segundos) |
+| `TLM_SHAZAM_MIN_INTERVAL` | `20` (segundos) |
 | `TLM_AUDD_API_TOKEN` | vacío: AudD desactivado |
 | `TLM_AUDD_MIN_INTERVAL` | `0.2` (segundos) |
 | `TLM_AUDD_PRICE_PER_1000` | `5` (dólares) |
@@ -212,7 +221,7 @@ Los motores y el descargador se inyectan en `create_app(...)`. Los tests usan un
 - [Descargar audio puede ir contra las condiciones de las plataformas] → Uso personal, audio temporal, sin cookies ni acceso a contenido restringido. El README lo explica.
 - [Sesiones con la velocidad cambiada, mashups y temas inéditos quedan sin identificar] → Los tramos se muestran y se pueden completar a mano. No se promete ningún porcentaje de acierto.
 - [El motor se equivoca con seguridad] → Se descartan detecciones aisladas y una sola detección queda como dudosa.
-- [Una sesión larga tarda] → A los 19 s por fragmento medidos con Shazam, contando las esperas, la pasada principal de una sesión de 2 horas dura unos 40 minutos con precisión rápida, 75 con la normal y 150 con la exhaustiva, más la segunda pasada. El análisis va en segundo plano y conserva lo ya reconocido.
+- [Una sesión larga tarda] → A los 20 s por petición medidos con Shazam, la pasada principal de una sesión de 2 horas dura unos 40 minutos con precisión rápida, 80 con la normal y 160 con la exhaustiva, más la segunda pasada. El análisis va en segundo plano y conserva lo ya reconocido.
 - [Corte exacto entre canciones] → El minuto tiene la precisión del intervalo elegido y se puede corregir.
 
 ## Migration Plan

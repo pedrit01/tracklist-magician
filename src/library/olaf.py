@@ -75,6 +75,8 @@ class FingerprintIndex:
         Args:
             clips: audio de cada fragmento, y velocidad a la que se ha puesto.
         """
+        if not clips:
+            return {}
         output = await self._run("query", "--threads", self._threads, "--format", "json", *map(str, clips))
         matches = {Path(answer["query_path"]): answer["matches"] for answer in _read_answers(output)}
         return {clip: [_hit(match, speed) for match in matches[clip]] for clip, speed in clips.items()}

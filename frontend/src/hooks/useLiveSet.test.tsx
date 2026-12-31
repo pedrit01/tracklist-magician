@@ -39,21 +39,26 @@ function start() {
   return renderHook(() => useLiveSet(1), { wrapper });
 }
 
-test("sigue el progreso y al terminar pide el tracklist", async () => {
-  const getSet = vi.spyOn(api, "set").mockResolvedValue(setWith({ status: "downloading" }));
+test("sigue el progreso y pide las canciones con cada fragmento y al terminar", async () => {
+  const getSet = vi.spyOn(api, "set").mockResolvedValue(setWith({ status: "downloading", clips_done: 0 }));
   const { result } = start();
   await waitFor(() => expect(FakeEvents.created).toBe(1));
   expect(FakeEvents.last.url).toBe("/api/jobs/7/events");
 
+  FakeEvents.last.send({ status: "recognizing", clips_done: 0, library_percent: 40 });
+  await waitFor(() => expect(result.current.data?.job?.library_percent).toBe(40));
+  expect(getSet).toHaveBeenCalledTimes(1);
+
+  getSet.mockResolvedValue({ ...setWith({ status: "recognizing", clips_done: 3 }), track_count: 2 });
   FakeEvents.last.send({ status: "recognizing", clips_done: 3 });
-  await waitFor(() => expect(result.current.data?.job?.clips_done).toBe(3));
-  expect([FakeEvents.created, getSet.mock.calls.length]).toEqual([1, 1]);
+  await waitFor(() => expect(result.current.data?.track_count).toBe(2));
+  expect([FakeEvents.created, getSet.mock.calls.length]).toEqual([1, 2]);
 
   getSet.mockResolvedValue(setWith({ status: "completed" }));
   FakeEvents.last.send({ status: "completed" });
   await waitFor(() => expect(result.current.data?.job?.status).toBe("completed"));
   expect(FakeEvents.last.close).toHaveBeenCalled();
-  expect(getSet).toHaveBeenCalledTimes(2);
+  expect(getSet).toHaveBeenCalledTimes(3);
 });
 
 test("si se cortan los avisos, consulta la sesión cada 2 segundos hasta que termina", async () => {

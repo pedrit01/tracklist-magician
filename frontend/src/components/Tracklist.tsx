@@ -7,9 +7,9 @@ import { count, songText } from "../format";
 import { EntryForm } from "./EntryForm";
 import { EntryRow } from "./EntryRow";
 import { ErrorMessage } from "./ErrorMessage";
-import { SetStrip } from "./SetStrip";
+import { SetStrip, entryState } from "./SetStrip";
 
-const needsReview = (entry: Entry) => entry.kind === "unidentified" || entry.confidence === "doubtful";
+const needsReview = (entry: Entry) => ["gap", "doubtful"].includes(entryState(entry));
 
 interface Props {
   set: SetDetail;
@@ -46,12 +46,15 @@ export function Tracklist({ set, readOnly }: Props) {
     requestAnimationFrame(() => document.getElementById(`entrada-${entryId}`)?.scrollIntoView({ block: "center" }));
   }
 
+  // Durante el análisis, las entradas se rehacen con cada fragmento y cambia su número
+  const keyOf = (entry: Entry) => (readOnly ? `${entry.position} ${entry.title}` : entry.id);
+  const isPrevious = set.job !== null && set.analysis?.job_id !== set.job.id;
   const pending = set.entries.filter(needsReview).length;
   const shown = onlyPending ? set.entries.filter(needsReview) : set.entries;
 
   return (
     <section aria-labelledby="titulo-tracklist">
-      <SetStrip entries={set.entries} duration={set.duration} onSelect={goTo} />
+      <SetStrip entries={set.entries} duration={set.duration} keyOf={keyOf} onSelect={goTo} />
       <div className="list-header">
         <h2 id="titulo-tracklist">Tracklist</h2>
         <label className="choice">
@@ -64,7 +67,12 @@ export function Tracklist({ set, readOnly }: Props) {
           </button>
         )}
       </div>
-      {readOnly && <p className="message">Podrás corregir el tracklist cuando termine el análisis o si lo cancelas.</p>}
+      {readOnly && (
+        <p className="message">
+          {isPrevious ? "Es el tracklist del análisis anterior." : "Las canciones van apareciendo según se reconocen."}
+          {" "}Podrás corregirlo cuando termine el análisis o si lo cancelas.
+        </p>
+      )}
       {adding && !readOnly && (
         <EntryForm label="Añadir canción" initial={{ position: 0, title: "", artist: "", version: "" }}
           duration={set.duration} busy={add.isPending} error={add.error} onCancel={closeForm}
@@ -76,7 +84,7 @@ export function Tracklist({ set, readOnly }: Props) {
       ) : (
         <ol className="entries">
           {shown.map((entry) => (
-            <EntryRow key={entry.id} entry={entry} duration={set.duration} opensAtMinute={set.platform !== "mixcloud"}
+            <EntryRow key={keyOf(entry)} entry={entry} duration={set.duration} opensAtMinute={set.platform !== "mixcloud"}
               readOnly={readOnly} onChanged={reload} onRemoved={setRemoved} />
           ))}
         </ol>

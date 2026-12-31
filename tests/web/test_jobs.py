@@ -18,7 +18,7 @@ from src.web.library import Library
 from src.web.library_files import LibraryFiles
 from src.web.settings import Settings
 from src.web.store import JobStatus, Store
-from tests.web.fakes import FakeEngine, FakeIndex, FakeSource, add_library_song, make_info, song
+from tests.web.fakes import WEAK_SCORE, FakeEngine, FakeIndex, FakeSource, add_library_song, make_info, song
 
 NORMAL = Precision.NORMAL
 ALL_STATUSES = [JobStatus.QUEUED, JobStatus.DOWNLOADING, JobStatus.RECOGNIZING, JobStatus.COMPLETED]
@@ -53,7 +53,8 @@ class Bench:
         path = f"Sello/{title}.mp3"
         add_library_song(LibraryFiles(self.database), self.index, path, f"Artista {title}", f"{title} {version}".strip())
         for position in played:
-            self.index.sounds.setdefault((position, 1.0), []).append((f"{title}.mp3", 0.2, position - played[0]))
+            self.index.sounds.setdefault((position, 1.0), []).append(
+                (f"{title}.mp3", WEAK_SCORE, position - played[0]))
 
     def add_set(self, external_id="1", **changes):
         return self.store.add_set(make_info(external_id, **changes)).id
@@ -310,6 +311,20 @@ def test_without_songs_the_library_is_not_searched(run):
     run(test)
 
 
+def test_silence_is_neither_searched_nor_asked_about(run, monkeypatch):
+    for module in ("src.web.jobs", "src.web.library_search"):
+        monkeypatch.setattr(f"{module}.has_sound", lambda clip: int(clip.read_text().split()[0]) < 180)
+
+    async def test(bench):
+        bench.own("L", 180, 210, 240, 270)      # tiene un silencio que se parece al del final de la sesión
+        set_id = bench.add_set()
+        job = await bench.analyze(set_id)
+        # 10 fragmentos y 4 intermedios, y suenan los de 0 a 150 segundos y el de 165
+        assert (job.status, job.clips_done, bench.engine.requests) == (JobStatus.COMPLETED, 14, 7)
+        assert bench.tracks(set_id) == "A-"
+    run(test)
+
+
 def test_the_second_pass_confirms_a_doubtful_clip(run):
     async def test(bench):
         bench.engine.answer = lambda index: None
@@ -463,6 +478,151 @@ def test_unexpected_error_does_not_stop_the_queue(run):
         assert "detalle" not in failed.error_message
         bench.source.error = None
         assert (await bench.analyze(bench.add_set("2"))).status is JobStatus.COMPLETED
+    run(test)
+
+
+# --- Lo encontrado por un análisis sin terminar ------------------------------------------------------
+
+def limited_after(names):
+    """Motor que responde con estas canciones y después limita las peticiones."""
+    pending = iter(names)
+
+    def answer(index):
+        name = next(pending, None)
+        if name is None:
+            raise EngineRateLimited("Demasiadas peticiones")
+        return song(name)
+    return answer
+
+
+def stretches(bench, set_id):
+    return [(row["title"] or "-", row["position"], bool(row["analyzed"])) for row in bench.store.list_entries(set_id)]
+
+
+@pytest.mark.parametrize("how", ["fail", "cancel", "restart"])
+def test_a_stopped_analysis_keeps_what_it_found(run, how):
+    async def test(bench):
+        bench.engine.answer = limited_after("AABB")
+        if how != "fail":
+            bench.engine.pause_at = 4
+        set_id = bench.add_set()
+        job = bench.jobs.enqueue(set_id, "shazam", NORMAL)
+        if how == "fail":
+            await bench.finish(job)
+        else:
+            await asyncio.wait_for(bench.engine.paused.wait(), 10)
+        if how == "cancel":
+            await bench.jobs.cancel(job.id)
+        if how == "restart":
+            await bench.jobs.stop()
+            bench.create_manager()
+            bench.jobs.start()
+
+        stopped = bench.store.get_job(job.id)
+        assert stopped.status is (JobStatus.CANCELLED if how == "cancel" else JobStatus.FAILED)
+        assert stopped.percent == 40
+        assert stretches(bench, set_id) == [("A", 0, True), ("B", 60, True), ("-", 120, False)]
+        assert bench.store.get_set(set_id).active_job_id == job.id
+    run(test)
+
+
+def test_songs_appear_while_the_analysis_goes_on(run):
+    async def test(bench):
+        bench.own("L", 210, 240)
+        bench.engine.answer = lambda index: song("AAB"[min(index, 2)])
+        bench.engine.pause_at = 3
+        set_id = bench.add_set()
+        job = bench.jobs.enqueue(set_id, "shazam", NORMAL)
+        await asyncio.wait_for(bench.engine.paused.wait(), 10)
+        assert bench.store.get_job(job.id).status is JobStatus.RECOGNIZING
+        # Las de la biblioteca se saben desde el principio, aunque suenen después
+        assert stretches(bench, set_id) == [("A", 0, True), ("B", 60, True), ("-", 90, False), ("L", 210, True)]
+        assert bench.jobs.snapshot(job.id).live.tracks_found == 3
+        bench.engine.gate.set()
+        assert (await bench.finish(job)).percent == 100
+        assert bench.tracks(set_id) == "ABLB"
+    run(test)
+
+
+def test_a_stretch_stops_being_unanalyzed_even_if_it_does_not_change(run):
+    async def test(bench):
+        bench.own("L", *range(90, 300, 30))
+        bench.engine.answer = lambda index: None
+        bench.engine.pause_at = 1
+        set_id = bench.add_set()
+        bench.jobs.enqueue(set_id, "shazam", NORMAL)
+        await asyncio.wait_for(bench.engine.paused.wait(), 10)
+        assert stretches(bench, set_id) == [("-", 0, True), ("L", 90, True)]
+    run(test)
+
+
+def test_without_any_answer_there_is_no_tracklist(run):
+    async def test(bench):
+        bench.engine.answer = limited_after("")
+        set_id = bench.add_set(description="00:00 Artista A - A\n01:00 Otro - B\n02:00 Otro - C")
+        job = await bench.analyze(set_id)
+        assert (job.status, job.percent) == (JobStatus.FAILED, 0)
+        assert bench.store.list_entries(set_id) == []
+        assert bench.store.get_set(set_id).active_job_id is None
+    run(test)
+
+
+def test_the_published_tracklist_completes_what_is_missing(run):
+    async def test(bench):
+        bench.engine.answer = limited_after("AA")
+        set_id = bench.add_set(description="00:00 Artista A - A\n01:30 Otro - B\n03:00 Otro - C")
+        job = bench.jobs.enqueue(set_id, "shazam", NORMAL)
+        shown = [snapshot.live.tracks_found async for snapshot in bench.jobs.follow(job.id)]
+        assert [(row["title"], row["position"], row["list_status"]) for row in bench.store.list_entries(set_id)] == [
+            ("A", 0, "listed"), ("B", 90, "proposed"), ("C", 180, "proposed")]
+        assert max(shown) == 1      # las propuestas no cuentan como encontradas
+    run(test)
+
+
+def test_continuing_completes_the_tracklist(run):
+    async def test(bench):
+        bench.engine.answer = limited_after("AAB")
+        set_id = bench.add_set()
+        stopped = await bench.analyze(set_id)
+        bench.engine.answer = lambda index: song("C")
+        assert (await bench.finish(bench.jobs.retry(stopped.id))).status is JobStatus.COMPLETED
+        assert stretches(bench, set_id) == [("A", 0, True), ("B", 60, True), ("C", 90, True)]
+    run(test)
+
+
+@pytest.mark.parametrize("advances", [True, False])
+def test_corrections_of_an_unfinished_tracklist(run, advances):
+    async def test(bench):
+        bench.engine.answer = limited_after("AAB")
+        set_id = bench.add_set()
+        stopped = await bench.analyze(set_id)
+        bench.edit_something(set_id)
+        with pytest.raises(ApiError) as error:
+            bench.jobs.retry(stopped.id)
+        assert error.value.code == "edits_would_be_lost"
+
+        bench.engine.answer = limited_after("C" if advances else "")
+        await bench.finish(bench.jobs.retry(stopped.id, discard_edits=True))
+        # Si el reintento no aporta nada, no hay motivo para perderlas
+        assert bench.store.has_edits(set_id) is not advances
+    run(test)
+
+
+@pytest.mark.parametrize("answered, kept", [("B", "A-"), ("BBB", "B-")])
+def test_the_unfinished_tracklist_that_went_further_is_kept(run, answered, kept):
+    async def test(bench):
+        bench.engine.answer = limited_after("AAAA")         # 4 de 10
+        set_id = bench.add_set()
+        first = await bench.analyze(set_id)
+        bench.engine.answer = limited_after(answered)
+        second = await bench.finish(bench.jobs.enqueue(set_id, "audd", Precision.FAST))      # de 5
+        assert second.status is JobStatus.FAILED
+        assert bench.tracks(set_id) == kept
+        assert bench.store.get_set(set_id).active_job_id == (first.id if kept == "A-" else second.id)
+        # El último es el que se continúa
+        bench.engine.answer = lambda index: song("C")
+        assert (await bench.finish(bench.jobs.retry(second.id))).status is JobStatus.COMPLETED
+        assert bench.store.latest_job(set_id).id == bench.store.get_set(set_id).active_job_id == second.id
     run(test)
 
 

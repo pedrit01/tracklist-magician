@@ -5,7 +5,7 @@ from array import array
 
 import pytest
 
-from src.sources.audio import check_complete, extract_clip, read_duration
+from src.sources.audio import check_complete, extract_clip, has_sound, read_duration
 from src.sources.errors import SourceError
 
 
@@ -38,6 +38,13 @@ def test_clip_starts_at_its_position(audio, tmp_path):
         samples = array("h", clip.readframes(clip.getnframes()))
     first_sound = next(index for index, sample in enumerate(samples) if abs(sample) > 1000)
     assert first_sound / 44100 == pytest.approx(6, abs=0.1)
+
+
+@pytest.mark.parametrize("position, expected", [(0, False), (14, False), (16, True), (28, True)])
+def test_clips_with_too_much_silence(audio, tmp_path, position, expected):
+    target = tmp_path / "clip.wav"
+    asyncio.run(extract_clip(audio, position, target))
+    assert has_sound(target) is expected
 
 
 def test_damaged_file(tmp_path):

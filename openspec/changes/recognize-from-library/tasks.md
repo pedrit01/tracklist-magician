@@ -31,8 +31,8 @@
 
 ## 6. Comprobación real
 
-- [ ] 6.1 Medir la regla con un índice de miles de canciones más; anotar en `design.md` si aparecen canciones equivocadas
-- [ ] 6.2 Indexar música real y analizar con la aplicación sesiones con tracklist conocido; anotar aciertos, errores, peticiones y tiempo
+- [x] 6.1 Medir la regla con un índice de miles de canciones más; anotar en `design.md` si aparecen canciones equivocadas
+- [x] 6.2 Indexar música real y analizar con la aplicación sesiones con tracklist conocido; anotar aciertos, errores, peticiones y tiempo
 
 ## Workflow follow-up
 

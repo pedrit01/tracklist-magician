@@ -13,14 +13,14 @@ from pathlib import Path
 from typing import AsyncIterator, Callable, Collection, Iterable, Mapping, Optional, Protocol
 
 from src.core.combining import combine
-from src.core.merging import build_entries, is_same_song
-from src.core.models import Clip, EntryKind, Match, TracklistEntry
+from src.core.merging import build_entries, is_same_song, separate_unanalyzed
+from src.core.models import Clip, Match, TracklistEntry
 from src.core.published import read_published
-from src.core.sampling import ORIGINAL_SPEED, Precision, first_pass, second_pass, speeds_from
+from src.core.sampling import INTERVAL_SECONDS, ORIGINAL_SPEED, Precision, first_pass, second_pass, speeds_from
 from src.core.titles import is_dj_set
 from src.engines.base import EngineAuthError, EngineRateLimited, EngineUnavailable
 from src.engines.pacing import WaitListener
-from src.sources.audio import check_complete, extract_clip, read_duration
+from src.sources.audio import check_complete, extract_clip, has_sound, read_duration
 from src.sources.downloader import SetInfo
 from src.sources.errors import SourceError
 from src.sources.links import SetLink
@@ -75,6 +75,11 @@ class _Tally:
         if self.last_match and is_same_song(match, self.last_match):
             self.speed = speed
         self.last_match = match
+
+    @property
+    def requests_per_clip(self) -> float:
+        # Los que están en silencio no gastan ninguna
+        return max(1, self.requests / (self.answered + self.failed))
 
     def is_hopeless(self, total: int) -> bool:
         never_answered = self.answered == 0 and self.failed >= FAILURES_WITHOUT_ANSWER
@@ -232,7 +237,7 @@ class JobManager:
         info = self._store.get_set(job.set_id).info
         self._store.start_download(job.id)
         self._publish()
-        description = await self._description(job.set_id, info)
+        info = replace(info, description=await self._description(job.set_id, info))
         audio = await self._source.download(
             info, folder, lambda fraction: self._update_live(download_percent=int(fraction * 100)))
         real_duration = await read_duration(audio)
@@ -246,16 +251,14 @@ class JobManager:
         first = first_pass(duration, job.precision)
         library, tally = self._library.search_in(audio), _Tally()
         await self._search_library(job, library, first)
-        await self._recognize(job, audio, first, info.duration, len(first), tally, try_speeds=True)
+        await self._recognize(job, info, audio, first, len(first), tally, try_speeds=True)
 
         answered = self._store.answered_clips(job.id)
         entries = build_entries([answered[position] for position in first if position in answered], info.duration)
         second = second_pass(first, entries)
         await self._search_library(job, library, second)
-        await self._recognize(job, audio, second, info.duration, len(first) + len(second), tally,
-                              try_speeds=False)
-        entries = build_entries(self._store.answered_clips(job.id).values(), info.duration)
-        return combine(entries, read_published(description, info.duration), info.duration)
+        await self._recognize(job, info, audio, second, len(first) + len(second), tally, try_speeds=False)
+        return _tracklist(self._store.answered_clips(job.id), info, job.precision)
 
     async def _description(self, set_id: int, info: SetInfo) -> str:
         """Descripción de la sesión. Las que se guardaron sin ella se consultan ahora."""
@@ -285,7 +288,7 @@ class JobManager:
             self._store.save_clip(job.id, Clip(position, match))
         self._update_live(library_percent=None)
 
-    async def _recognize(self, job: StoredJob, audio: Path, positions: Iterable[int], duration: float,
+    async def _recognize(self, job: StoredJob, info: SetInfo, audio: Path, positions: Iterable[int],
                          total: int, tally: _Tally, try_speeds: bool) -> None:
         """Pregunta al motor por los fragmentos que aún no tienen respuesta."""
         engine = self._engines[job.engine]
@@ -293,7 +296,7 @@ class JobManager:
         try_speeds = try_speeds and not engine.is_paid
         clips = self._store.answered_clips(job.id)
         self._store.set_clips_total(job.id, total)
-        self._show_found(clips.values(), duration)
+        self._show_found(job, info, clips)
         for position in positions:
             if position in clips:
                 continue
@@ -315,8 +318,8 @@ class JobManager:
                 tally.answered += 1
                 clips[position] = Clip(position, match)
                 self._store.save_clip(job.id, clips[position])
-            self._live = replace(self._live, requests_per_clip=tally.requests / (tally.answered + tally.failed))
-            self._show_found(clips.values(), duration)
+            self._live = replace(self._live, requests_per_clip=tally.requests_per_clip)
+            self._show_found(job, info, clips)
 
     async def _ask(self, engine: Recognizer, audio: Path, position: int, speeds: Iterable[float],
                    tally: _Tally) -> Optional[Match]:
@@ -324,6 +327,8 @@ class JobManager:
         path = audio.with_name("clip.wav")
         for speed in speeds:
             await extract_clip(audio, position, path, speed)
+            if not has_sound(path):
+                return None
             tally.requests += 1
             match = await engine.recognize(path, lambda seconds: self._update_live(waiting=True))
             if match and not is_dj_set(match.artist, match.title):
@@ -331,9 +336,13 @@ class JobManager:
                 return match
         return None
 
-    def _show_found(self, clips: Iterable[Clip], duration: float) -> None:
-        entries = build_entries(clips, duration)
-        tracks = sum(entry.kind is EntryKind.TRACK for entry in entries)
+    def _show_found(self, job: StoredJob, info: SetInfo, clips: Mapping[int, Clip]) -> None:
+        """Pone al día el tracklist de la sesión, que ya se queda así si el análisis se para."""
+        entries = _tracklist(clips, info, job.precision)
+        if clips:
+            self._store.save_progress(job.id, entries)
+        # Las propuestas del autor no son canciones encontradas
+        tracks = sum(entry.detections > 0 for entry in entries)
         self._live = replace(self._live, tracks_found=tracks, waiting=False)
         self._publish()
 
@@ -356,3 +365,10 @@ class JobManager:
         self._work_available.set()
         self._publish()
         return job
+
+
+def _tracklist(clips: Mapping[int, Clip], info: SetInfo, precision: Precision) -> list[TracklistEntry]:
+    """Canciones y tramos de la sesión, con los fragmentos respondidos hasta ahora."""
+    entries = build_entries(clips.values(), info.duration)
+    entries = separate_unanalyzed(entries, clips.keys(), INTERVAL_SECONDS[precision])
+    return combine(entries, read_published(info.description or "", info.duration), info.duration)

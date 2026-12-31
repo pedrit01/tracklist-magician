@@ -90,11 +90,15 @@ El sistema SHALL dejar fuera los archivos de menos de 30 segundos o más de 20 m
 - **THEN** aparece entre los ilegibles, y no se vuelve a intentar hasta que cambie
 
 ### Requirement: Nombre de cada canción
-El artista, el título y la versión SHALL salir de las etiquetas del archivo. Lo que falte en ellas o no sirva SHALL salir del nombre del archivo, sin el número de pista ni la referencia del disco. Si el título de la etiqueta no se parece en nada al nombre del archivo, SHALL prevalecer el nombre del archivo.
+El artista, el título y la versión SHALL salir de las etiquetas del archivo. Lo que falte en ellas o no sirva SHALL salir del nombre del archivo, sin el número de pista ni la referencia del disco. El año o el formato entre paréntesis al final del título SHALL quitarse. Si el título de la etiqueta no se parece en nada al nombre del archivo, SHALL prevalecer el nombre del archivo.
 
 #### Scenario: Sin etiquetas
 - **WHEN** "[lim_026]_prism_-_b2_-_edge_of_heaven_(regi's_instrumental_mix)-2003.mp3" no tiene etiquetas
 - **THEN** es "edge of heaven", versión "regi's instrumental mix", de "prism"
+
+#### Scenario: Guion largo
+- **WHEN** "Lash – It's Over Now.mp3" no tiene etiquetas y separa el artista con un guion largo, como los nombres copiados de Discogs
+- **THEN** es "It's Over Now", de "Lash"
 
 #### Scenario: Etiquetas de relleno
 - **WHEN** "107-djd-unnamed-dgn.mp3" está etiquetado como "Unknown artist - Track 7"

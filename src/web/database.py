@@ -20,7 +20,7 @@ MIGRATIONS: tuple[str, ...] = (
         channel        TEXT NOT NULL,
         thumbnail_url  TEXT,
         duration       REAL NOT NULL,
-        -- Análisis del que sale el tracklist que se muestra
+        -- Análisis del que sale el tracklist que se muestra, que puede estar sin terminar
         active_job_id  INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
         created_at     TEXT NOT NULL,
         search_text    TEXT NOT NULL,
@@ -104,6 +104,10 @@ MIGRATIONS: tuple[str, ...] = (
     );
     -- Archivo de la biblioteca con el que se ha reconocido la canción
     ALTER TABLE entries ADD COLUMN library_path TEXT;
+    """,
+    """
+    -- 0: tramo por el que no se ha llegado a preguntar
+    ALTER TABLE entries ADD COLUMN analyzed INTEGER NOT NULL DEFAULT 1;
     """,
 )
 

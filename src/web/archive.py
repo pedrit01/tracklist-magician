@@ -11,7 +11,7 @@ from src.core.titles import normalize
 from src.sources.links import Platform
 from src.web.database import Database
 from src.web.errors import ApiError
-from src.web.store import JobStatus
+from src.web.store import JobStatus, done_percent
 
 PAGE_SIZE = 25
 
@@ -46,10 +46,14 @@ class ArchivedSet:
     thumbnail_url: Optional[str]
     duration: float
     status: JobStatus
+    # Por qué falló el último análisis
+    error_message: Optional[str]
     analyzed_at: str
     track_count: int
     # None si todavía no tiene tracklist
     identified_percent: Optional[int]
+    # Parte de la sesión que abarca el tracklist. Menos de 100 si el análisis no terminó
+    analyzed_percent: Optional[int]
     # Canciones que coinciden con la búsqueda
     matches: list[sqlite3.Row] = field(default_factory=list)
 
@@ -90,7 +94,10 @@ class Archive:
         total = self._database.query_one(f"SELECT COUNT(*) AS total {_FROM_SETS} WHERE {condition}",
                                          parameters)["total"]
         rows = self._database.query(
-            f"""SELECT sets.*, latest.status, COALESCE(active.finished_at, latest.created_at) AS analyzed_at,
+            f"""SELECT sets.*, latest.status, latest.error_message,
+                       COALESCE(active.finished_at, latest.created_at) AS analyzed_at,
+                       active.status AS active_status, active.clips_total,
+                       (SELECT COUNT(*) FROM clips WHERE job_id = active.id) AS clips_done,
                        (SELECT COUNT(*) FROM entries
                         WHERE set_id = sets.id AND kind = 'track' AND NOT deleted) AS track_count,
                        (SELECT COALESCE(SUM(end_position - position), 0) FROM entries
@@ -111,11 +118,15 @@ class Archive:
                 raise ApiError(404, "not_found", "No existe esa sesión")
 
     def _read(self, row: sqlite3.Row, words: list[str]) -> ArchivedSet:
-        percent = None if row["active_job_id"] is None else identified_percent(row["duration"], row["unidentified"])
+        identified = analyzed = None
+        if row["active_job_id"] is not None:
+            identified = identified_percent(row["duration"], row["unidentified"])
+            analyzed = done_percent(JobStatus(row["active_status"]), row["clips_done"], row["clips_total"])
         return ArchivedSet(id=row["id"], platform=Platform(row["platform"]), title=row["title"],
                            channel=row["channel"], thumbnail_url=row["thumbnail_url"], duration=row["duration"],
-                           status=JobStatus(row["status"]), analyzed_at=row["analyzed_at"],
-                           track_count=row["track_count"], identified_percent=percent,
+                           status=JobStatus(row["status"]), error_message=row["error_message"],
+                           analyzed_at=row["analyzed_at"], track_count=row["track_count"],
+                           identified_percent=identified, analyzed_percent=analyzed,
                            matches=self._matching_entries(row["id"], words) if words else [])
 
     def _matching_entries(self, set_id: int, words: list[str]) -> list[sqlite3.Row]:

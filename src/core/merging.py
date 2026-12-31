@@ -2,9 +2,9 @@
 Unión de las detecciones sueltas de una sesión en un tracklist.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import floor
-from typing import Iterable
+from typing import Collection, Iterable
 
 from src.core.models import Clip, Confidence, EntryKind, Match, TracklistEntry
 from src.core.sampling import CLIP_SECONDS
@@ -86,6 +86,44 @@ def build_entries(clips: Iterable[Clip], duration: float) -> list[TracklistEntry
     if end_of_set - covered_until >= GAP_SECONDS:
         entries.append(_unidentified(covered_until, end_of_set))
     return entries
+
+
+def separate_unanalyzed(entries: Iterable[TracklistEntry], answered: Collection[int],
+                        interval: int) -> list[TracklistEntry]:
+    """Separa, en los tramos sin identificar, las partes por las que no se ha llegado a preguntar.
+
+    Args:
+        answered: posiciones de los fragmentos que tienen respuesta.
+        interval: segundos entre los fragmentos de la pasada principal.
+    """
+    return [piece for entry in entries
+            for piece in (_split(entry, answered, interval) if entry.kind is EntryKind.UNIDENTIFIED else [entry])]
+
+
+def _split(gap: TracklistEntry, answered: Collection[int], interval: int) -> list[TracklistEntry]:
+    pieces, start = [], gap.position
+    for missing_from, missing_until in _unanswered(gap, answered, interval):
+        if missing_from - start >= GAP_SECONDS:
+            pieces.append(replace(gap, position=start, end=missing_from))
+        pieces.append(replace(gap, position=missing_from, end=missing_until, analyzed=False))
+        start = missing_until
+    if not pieces:
+        return [gap]
+    if gap.end - start >= GAP_SECONDS:
+        pieces.append(replace(gap, position=start))
+    return pieces
+
+
+def _unanswered(gap: TracklistEntry, answered: Collection[int], interval: int) -> list[tuple[int, int]]:
+    """Partes del tramo sin respuesta, si duran lo bastante para mostrarlas."""
+    parts, expected = [], gap.position
+    for position in (*sorted(answered), gap.end):
+        next_answer = min(position, gap.end)
+        if next_answer - expected >= GAP_SECONDS:
+            parts.append((expected, next_answer))
+        # Cada respuesta vale hasta donde tocaba preguntar otra vez
+        expected = max(expected, position + interval)
+    return parts
 
 
 def _detections(clips: Iterable[Clip]) -> list[_Detection]:

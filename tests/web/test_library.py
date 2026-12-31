@@ -16,7 +16,7 @@ from src.web.errors import ApiError
 from src.web.library import Library, UpdateProgress
 from src.web.library_files import LibraryFiles
 from src.web.settings import Settings
-from tests.web.fakes import FakeIndex
+from tests.web.fakes import WEAK_SCORE, FakeIndex
 
 
 @pytest.fixture(autouse=True)
@@ -421,7 +421,8 @@ def test_search(run, fast_clips, audio_copy):
         bench.disconnect()      # para buscar no hace falta el disco
 
         name, progress = "01 - Sylver - Forgiven.mp3", []
-        bench.index.sounds = {(0, 1.0): [(name, 0.2, 60)], (60, 0.88): [(name, 0.2, 120)], (90, 1.0): [(name, 0.2, 10)]}
+        bench.index.sounds = {(0, 1.0): [(name, WEAK_SCORE, 60)], (60, 0.88): [(name, WEAK_SCORE, 120)],
+                              (90, 1.0): [(name, WEAK_SCORE, 10)]}
         found = await bench.library.search_in(audio_copy).find(range(0, 600, 30), progress.append)
         song = Match("Sylver", "Forgiven (Extended Mix)", library_path="Sello/01 - Sylver - Forgiven.mp3")
         assert found == {0: song, 30: song, 60: song}
@@ -434,7 +435,7 @@ def test_a_later_search_completes_the_previous_one(run, fast_clips, audio_copy):
     async def test(bench):
         bench.add_music("a.mp3", content="300|A|Uno")
         await bench.update()
-        bench.index.sounds = {(30, 1.0): [("a.mp3", 0.2, 30)], (45, 1.0): [("a.mp3", 0.2, 45)]}
+        bench.index.sounds = {(30, 1.0): [("a.mp3", WEAK_SCORE, 30)], (45, 1.0): [("a.mp3", WEAK_SCORE, 45)]}
         search = bench.library.search_in(audio_copy)
         assert await search.find([0, 30, 60], lambda fraction: None) == {}
         assert sorted(await search.find([15, 45], lambda fraction: None)) == [30, 45]

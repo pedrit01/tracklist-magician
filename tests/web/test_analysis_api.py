@@ -200,13 +200,18 @@ def test_retry_continues_the_failed_job(api):
     api.engine.answer = fail_at_five
     failed = api.analyzed_set()
     assert (failed["job"]["status"], failed["job"]["error_code"]) == ("failed", "engine_limited")
-    assert failed["analysis"] is None
+    assert (failed["analysis"]["is_complete"], failed["analysis"]["percent"]) == (False, 50)
+    assert failed["analysis"]["job_id"] == failed["job"]["id"] and failed["analysis"]["finished_at"]
+    assert [(entry["title"], entry["analyzed"]) for entry in failed["entries"]] == [("A", True), ("", False)]
+    assert (failed["track_count"], failed["identified_percent"]) == (1, 50)
 
     api.engine.answer = lambda index: song("A")
     response = api.client.post(f"/api/sets/{failed['id']}/jobs", json={})
     assert (response.status_code, response.json()["id"]) == (202, failed["job"]["id"])
     assert api.wait(failed["job"]["id"]).status == "completed"
     assert api.engine.requests == 6 + 5
+    analysis = api.client.get(f"/api/sets/{failed['id']}").json()["analysis"]
+    assert (analysis["is_complete"], analysis["percent"]) == (True, 100)
 
 
 def test_analyze_again_with_another_precision(api):

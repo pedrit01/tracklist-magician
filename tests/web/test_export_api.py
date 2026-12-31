@@ -4,6 +4,7 @@ from urllib.parse import unquote
 
 import pytest
 
+from src.engines.base import EngineRateLimited
 from tests.web.fakes import song
 
 
@@ -65,6 +66,17 @@ def test_nothing_to_export(exported):
     for format in ("csv", "xlsx", "txt"):
         response = exported.export(format)
         assert (response.status_code, response.json()["code"]) == (409, "nothing_to_export")
+
+
+def test_stopped_analysis(api):
+    def limited(index):
+        if index == 4:
+            raise EngineRateLimited("Demasiadas")
+        return song("A")
+    api.engine.answer = limited
+    stopped = api.analyzed_set()
+    text = api.client.get(f"/api/sets/{stopped['id']}/export", params={"format": "txt"}).text
+    assert text == "00:00 Artista A - A\n02:00 ID - ID\n"
 
 
 def test_unfinished_set(api):

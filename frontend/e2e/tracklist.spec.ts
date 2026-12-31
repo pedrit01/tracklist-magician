@@ -107,7 +107,7 @@ test("borrar la sesión", async ({ page }) => {
   await expect(page).toHaveURL(/\/sesiones$/);
   await page.goto(address);
   await expect(page.getByRole("heading", { name: "Esta sesión no existe" })).toBeVisible();
-  await page.getByRole("link", { name: "Ver todas las sesiones" }).click();
+  await page.getByRole("link", { name: "Ver el historial" }).click();
   await expect(page).toHaveURL(/\/sesiones$/);
 });
 

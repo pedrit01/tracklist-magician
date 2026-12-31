@@ -93,11 +93,11 @@ def test_waits_more_each_time_and_continues():
     assert requests == 3
 
 
-def test_persistent_limit_stops_after_five_attempts():
+def test_persistent_limit_stops_after_five_minutes():
     [error], sleeps, _, requests = recognize([limited()] * 9)
     assert isinstance(error, EngineRateLimited)
-    assert sleeps == [5, 10, 20, 40]
-    assert requests == 5
+    assert sleeps == [5, 10, 20, 40, 80, 160]
+    assert requests == 7
 
 
 def test_retry_after_is_respected():

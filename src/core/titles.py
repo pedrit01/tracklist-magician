@@ -14,8 +14,8 @@ _VERSION_WORDS = {
 # Marca que ponen las tiendas a las pistas de un disco mezclado: es la misma grabación
 _MIXED_MARK = "mixed"
 
-# Palabras de los nombres de sesiones, que los motores a veces dan en lugar de una canción
-_DJ_SET = re.compile(r"\b(?:sesion|b2b|dj set|liveset|podcast)\b")
+# Palabras de los nombres de sesiones y mezclas, que los motores a veces dan en lugar de una canción
+_DJ_SET = re.compile(r"\b(?:sesion|b2b|dj set|liveset|podcast|megamix)\b")
 
 # Último grupo entre paréntesis o corchetes: "Heroes (DJ Juanma Remix)"
 _TRAILING_GROUP = re.compile(r"\s*(?:\(([^()]*)\)|\[([^\[\]]*)\])\s*$")
@@ -76,7 +76,7 @@ def artist_names(artist: str) -> frozenset[str]:
 
 
 def is_dj_set(artist: str, title: str) -> bool:
-    """Si la respuesta de un motor nombra una sesión de otro DJ, no una canción.
+    """Si la respuesta de un motor nombra una sesión de otro DJ o una mezcla de varias canciones.
 
     "B-GORMOR - B-GORMOR SET VULKAN" lo es; "Robyn - Set Me Free", no.
     """

@@ -12,7 +12,7 @@ from src.core.models import Match
 from src.core.sampling import ORIGINAL_SPEED
 from src.library.olaf import FingerprintIndex
 from src.process import in_parallel
-from src.sources.audio import extract_clip
+from src.sources.audio import extract_clip, has_sound
 from src.web.library_files import LibraryFiles
 
 # Olaf admite alrededor de un 10 % de diferencia con cada una, y los DJ aceleran hasta un 20 %
@@ -56,10 +56,12 @@ class LibrarySearch:
         folder.mkdir(exist_ok=True)
         try:
             await in_parallel(cut, clips, CUTS_AT_ONCE)
-            found = await self._index.search({path: speed for path, (_, speed) in clips.items()})
+            found = await self._index.search(
+                {path: speed for path, (_, speed) in clips.items() if has_sound(path)})
         finally:
             shutil.rmtree(folder, ignore_errors=True)
         hits: dict[int, list[Hit]] = {position: [] for position in positions}
-        for path, (position, _) in clips.items():
-            hits[position] += found[path]
+        for path, hits_of_clip in found.items():
+            position, _ = clips[path]
+            hits[position] += hits_of_clip
         return hits

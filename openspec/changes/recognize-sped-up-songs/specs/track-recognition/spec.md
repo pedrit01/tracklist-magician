@@ -41,10 +41,14 @@ Cada fragmento SHALL empezar por la última velocidad que dio la misma canción 
 - **THEN** se reconoce igualmente al probar las demás velocidades
 
 ### Requirement: Descartar sesiones de otros DJ
-Una respuesta del motor que nombra una sesión, y no una canción, SHALL tratarse como no reconocida. Se considera sesión si el título o el artista contienen `sesión`, `b2b`, `dj set`, `liveset` o `podcast` como palabras completas, o si el título empieza por el nombre del artista seguido de `set`.
+Una respuesta del motor que nombra una sesión o una mezcla de varias canciones SHALL tratarse como no reconocida. Se considera así si el título o el artista contienen `sesión`, `b2b`, `dj set`, `liveset`, `podcast` o `megamix` como palabras completas, o si el título empieza por el nombre del artista seguido de `set`.
 
 #### Scenario: Sesión de otro DJ
 - **WHEN** el motor responde "B-GORMOR - B-GORMOR SET VULKAN X MR"
+- **THEN** no aparece en el tracklist y se prueba la velocidad siguiente
+
+#### Scenario: Mezcla comercial
+- **WHEN** el motor responde "Various Artists - Radio Promo Megamix"
 - **THEN** no aparece en el tracklist y se prueba la velocidad siguiente
 
 #### Scenario: Canción con una palabra parecida

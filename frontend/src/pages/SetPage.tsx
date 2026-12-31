@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 
 import { ApiError, api } from "../api/client";
-import { type Engine, type SetDetail, isActive } from "../api/types";
+import { type Engine, type Job, type SetDetail, isActive } from "../api/types";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { JobPanel, jobPercent, phase } from "../components/JobPanel";
 import { SetActions } from "../components/SetActions";
@@ -61,11 +61,12 @@ function SetHeader({ set, engine }: { set: SetDetail; engine?: Engine }) {
           {[set.channel, formatDuration(set.duration)].filter(Boolean).join(", ")}. <a href={set.url} target="_blank"
             rel="noreferrer">Abrir en {PLATFORM_NAMES[set.platform]}</a>
         </p>
-        {analysis && (
+        {analysis?.finished_at && (
           <p>
-            <strong>{count(set.track_count, "canción", "canciones")}, {set.identified_percent} % de la sesión
-            identificado.</strong> Analizada el {formatDate(analysis.finished_at)} con {engine?.label ?? analysis.engine},
-            precisión {PRECISION_NAMES[analysis.precision].toLowerCase()}.
+            <strong>{resultSummary(set)}</strong> {
+            analysis.is_complete ? "Analizada" : `Analizada al ${analysis.percent} %`} el {
+            formatDate(analysis.finished_at)} con {engine?.label ?? analysis.engine}, precisión {
+            PRECISION_NAMES[analysis.precision].toLowerCase()}.
           </p>
         )}
         {set.published_count > 0 && (
@@ -76,10 +77,24 @@ function SetHeader({ set, engine }: { set: SetDetail; engine?: Engine }) {
   );
 }
 
-/** El último análisis no terminó: por qué, y cómo continuarlo. */
+function resultSummary(set: SetDetail): string {
+  const songs = count(set.track_count, "canción", "canciones");
+  // A medias, lo identificado confundiría: la lista del autor puede cubrir lo que falta por analizar
+  return set.analysis?.is_complete ? `${songs}, ${set.identified_percent} % de la sesión identificado.` : `${songs}.`;
+}
+
+function stoppedTitle(job: Job): string {
+  const title = job.status === "cancelled" ? "Has cancelado el análisis" : "El análisis ha fallado";
+  // Con todos los fragmentos de la primera pasada falta la segunda: aún no es el 100 %
+  return job.clips_done > 0 ? `${title} al ${Math.min(99, jobPercent(job))} %` : title;
+}
+
+/** El último análisis no terminó: por qué, qué ha dado tiempo a encontrar y cómo continuarlo. */
 function StoppedJob({ set }: { set: SetDetail }) {
   const queryClient = useQueryClient();
   const job = set.job!;
+  const hasStarted = job.clips_done > 0;
+  const isShown = set.analysis?.job_id === job.id;
   const retry = useMutation({
     mutationFn: () => api.analyzeAgain(set.id, {}, set.has_edits),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["set", set.id] }),
@@ -87,14 +102,14 @@ function StoppedJob({ set }: { set: SetDetail }) {
 
   return (
     <section className="message message-warning" aria-labelledby="analisis-parado">
-      <h2 id="analisis-parado">{job.status === "failed" ? "El análisis ha fallado" : "Has cancelado el análisis"}</h2>
+      <h2 id="analisis-parado">{stoppedTitle(job)}</h2>
       {job.error_message && <p>{job.error_message}.</p>}
       <UpdateHelp errorCode={job.error_code} />
-      {job.clips_done > 0 && <p>Se conservan {count(job.clips_done, "fragmento", "fragmentos")} de {job.clips_total}.</p>}
-      {set.analysis && <p>Debajo sigue el tracklist del análisis anterior.</p>}
-      {set.has_edits && <p>Si continúas y termina bien, perderás tus correcciones.</p>}
+      {isShown && <p>Debajo tienes lo que ha encontrado. Si lo continúas, solo se analizará lo que falta.</p>}
+      {set.analysis && !isShown && <p>Debajo sigue el tracklist del análisis anterior.</p>}
+      {set.has_edits && <p>{isShown ? "Al continuar" : "Si continúas y termina bien,"} perderás tus correcciones.</p>}
       <button type="button" className="primary" disabled={retry.isPending} onClick={() => retry.mutate()}>
-        {job.clips_done > 0 ? "Continuar el análisis" : "Reintentar"}
+        {hasStarted ? "Continuar el análisis" : "Reintentar"}
       </button>
       <ErrorMessage error={retry.error} />
     </section>

@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { type ArchivedSet, isActive } from "../api/types";
 import { PLATFORM_NAMES, STATUS_NAMES, count, formatDate, formatDuration, formatTime, songText } from "../format";
 
-/** Sesiones guardadas, con las canciones que coinciden si vienen de una búsqueda. */
+/** Sesiones guardadas con su resultado, y las canciones que coinciden si vienen de una búsqueda. */
 export function SetList({ sets, heading: Heading }: { sets: ArchivedSet[]; heading: "h2" | "h3" }) {
   return (
     <ul className="sets">
@@ -13,6 +13,7 @@ export function SetList({ sets, heading: Heading }: { sets: ArchivedSet[]; headi
           <div className="set-text">
             <Heading><Link to={`/sesiones/${set.id}`}>{set.title}</Link></Heading>
             <p>{[set.channel, PLATFORM_NAMES[set.platform], formatDuration(set.duration)].filter(Boolean).join(", ")}</p>
+            {set.error_message && <p>{set.error_message}.</p>}
             {set.matches.length > 0 && (
               <ul className="matches">
                 {set.matches.slice(0, 3).map((song) => (
@@ -26,8 +27,11 @@ export function SetList({ sets, heading: Heading }: { sets: ArchivedSet[]; headi
             {set.status !== "completed" && (
               <p className={isActive(set.status) ? "status-active" : "status-stopped"}>{STATUS_NAMES[set.status]}</p>
             )}
-            {set.identified_percent !== null && (
-              <p>{count(set.track_count, "canción", "canciones")}, {set.identified_percent} % identificado</p>
+            {set.analyzed_percent !== null && (
+              <p>
+                {count(set.track_count, "canción", "canciones")}, {set.analyzed_percent < 100
+                  ? `${set.analyzed_percent} % analizado` : `${set.identified_percent} % identificado`}
+              </p>
             )}
             <p>{formatDate(set.analyzed_at)}</p>
           </div>

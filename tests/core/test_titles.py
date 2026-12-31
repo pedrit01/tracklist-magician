@@ -72,6 +72,7 @@ def test_artist_names(artist, names):
     ("FRAGO RAVES", "SESION GRANADA HUGO_RIBEIRO_04"), ("Dj Alex", "Sesión Newstyle Vol. 3"),
     ("DJ CHIPI", "KORRUN B2B CHIPI // FLOW PUB UNDERGROUND"),
     ("Technoboy", "Defqon.1 2003 (Liveset)"), ("Alguien", "Verano (DJ Set)"), ("Hard Podcast", "Episodio 12"),
+    ("DJ Tedu", "Hits Mix 02.11 (Continuous Eurotrance & Progressive Classics Megamix)"),
 ])
 def test_sets_of_other_djs(artist, title):
     assert is_dj_set(artist, title)

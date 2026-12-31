@@ -28,7 +28,7 @@ Todos los comandos se ejecutan en Docker. `dev` es la imagen de `docker/dev.Dock
 ## 4. Motores
 
 - [x] 4.1 Definir `engines/base.py` (interfaz, `Match` y excepciones) y el motor con guion para los tests; verificar con un test de contrato que comparten todos los motores
-- [x] 4.2 Implementar `engines/pacing.py`; verificar con un reloj falso el intervalo mínimo, la espera creciente, `Retry-After` y el límite de 5 intentos
+- [x] 4.2 Implementar `engines/pacing.py`; verificar con un reloj falso el intervalo mínimo, la espera creciente, `Retry-After` y el límite de 5 minutos
 - [x] 4.3 Implementar `engines/shazam.py`; verificar con respuestas grabadas los casos reconocido, no reconocido, exceso de peticiones y caída, y con una prueba `live`
 - [ ] 4.4 Implementar `engines/audd.py`; verificar con respuestas grabadas los mismos casos más la clave no válida, y que la clave no aparece en excepciones ni registros
 
@@ -71,8 +71,8 @@ Todos los comandos se ejecutan en Docker. `dev` es la imagen de `docker/dev.Dock
 
 - [x] 9.1 Crear el `Dockerfile` por etapas, `docker-compose.yml` y `.dockerignore`; verificar arranque limpio, `healthy`, usuario sin privilegios, puerto solo en `127.0.0.1`, datos conservados al reconstruir y builds para arm64 y amd64
 - [x] 9.2 Escribir el README: uso, configuración, AudD, actualización, copia de seguridad, qué se envía a cada servicio y condiciones de las plataformas; verificar los comandos desde una copia limpia
-- [ ] 9.3 Analizar tres sesiones reales elegidas con el usuario, una por plataforma y con tracklist conocido; anotar tiempo, aciertos, errores y límites recibidos, y ajustar los intervalos si hace falta
-- [ ] 9.4 Llevar una de esas sesiones a FMH y buscar sus canciones en la biblioteca; verificar que el recorrido completo funciona
+- [x] 9.3 Analizar tres sesiones reales elegidas con el usuario, una por plataforma y con tracklist conocido; anotar tiempo, aciertos, errores y límites recibidos, y ajustar los intervalos si hace falta
+- [x] 9.4 Llevar una de esas sesiones a FMH y buscar sus canciones en la biblioteca; verificar que el recorrido completo funciona
 - [x] 9.5 Actualizar la columna `clone` de `replica/features.csv`; verificar que todas las funciones `must` están en `yes`
 
 ## Workflow follow-up

@@ -71,6 +71,8 @@ export interface Entry {
   kind: "track" | "unidentified";
   position: number;
   end_position: number;
+  /** False en los tramos por los que no se ha llegado a preguntar. */
+  analyzed: boolean;
   artist: string;
   title: string;
   version: string;
@@ -89,10 +91,24 @@ export interface Entry {
   set_url: string;
 }
 
+/** El análisis del que sale el tracklist. */
+export interface Analysis {
+  job_id: number;
+  engine: string;
+  precision: Precision;
+  /** Si no, el tracklist es lo que se ha encontrado hasta ahora. */
+  is_complete: boolean;
+  /** Parte del análisis que está hecha. */
+  percent: number;
+  /** Null si está en marcha. */
+  finished_at: string | null;
+}
+
 export interface SetDetail extends SetInfo {
   id: number;
+  /** El último, que puede estar en marcha o haber fallado. */
   job: Job | null;
-  analysis: { engine: string; precision: Precision; finished_at: string } | null;
+  analysis: Analysis | null;
   has_edits: boolean;
   track_count: number;
   identified_percent: number | null;
@@ -138,9 +154,12 @@ export interface ArchivedSet {
   thumbnail_url: string | null;
   duration: number;
   status: JobStatus;
+  error_message: string | null;
   analyzed_at: string;
   track_count: number;
   identified_percent: number | null;
+  /** Null sin tracklist; menos de 100 si el análisis no terminó. */
+  analyzed_percent: number | null;
   matches: SongMatch[];
 }
 

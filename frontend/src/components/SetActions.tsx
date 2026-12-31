@@ -99,7 +99,14 @@ function AnalyzeDialog({ set, onClose }: { set: SetDetail; onClose: () => void }
         <p className="message message-warning">
           Has corregido este tracklist. Cuando el nuevo análisis termine, tus correcciones se perderán.
         </p>
-      ) : <p>El tracklist actual se conserva hasta que el nuevo análisis termine bien.</p>}
+      ) : set.analysis!.is_complete ? (
+        <p>El tracklist actual se conserva hasta que el nuevo análisis termine bien.</p>
+      ) : (
+        <p>
+          Con el mismo motor y la misma precisión, el análisis continúa donde se quedó. Con otros empieza de nuevo, y el
+          tracklist actual se conserva hasta que llegue igual de lejos.
+        </p>
+      )}
       <LibraryNotice />
       {engines.data && <AnalysisOptions engines={engines.data} choice={choice} onChange={setChoice} />}
       <ErrorMessage error={analyze.error ?? engines.error} />

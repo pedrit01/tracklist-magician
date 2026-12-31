@@ -8,14 +8,15 @@ import { EntryForm } from "./EntryForm";
 import { ErrorMessage } from "./ErrorMessage";
 import { Icon, type IconName } from "./Icon";
 import { ListNote } from "./ListNote";
-import { entryState } from "./SetStrip";
+import { type EntryState, entryState } from "./SetStrip";
 
-const STATES: Record<string, { label: string; icon: IconName }> = {
+const STATES: Record<EntryState, { label: string; icon: IconName }> = {
   sure: { label: "Segura", icon: "check" },
   confirmed: { label: "Confirmada", icon: "check" },
   edited: { label: "Corregida", icon: "pencil" },
   doubtful: { label: "Dudosa", icon: "question" },
   gap: { label: "Sin identificar", icon: "alert" },
+  pending: { label: "Sin analizar", icon: "clock" },
 };
 
 interface Props {
@@ -48,7 +49,7 @@ export function EntryRow({ entry, duration, opensAtMinute, readOnly, onChanged, 
 
   const isGap = entry.kind === "unidentified";
   const name = isGap ? `tramo de ${formatTime(entry.position)}` : songText(entry);
-  const state = STATES[entryState(entry)]!;
+  const state = STATES[entryState(entry)];
   const close = () => { change.reset(); setEditing(false); };
   const saveWith = (action: () => Promise<unknown>) => change.mutate(action, { onSuccess: () => setEditing(false) });
   const remove = () => change.mutate(() => api.removeEntry(entry.id), { onSuccess: () => onRemoved(entry) });

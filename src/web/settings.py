@@ -37,9 +37,9 @@ class Settings(BaseSettings):
     # Dónde están los discos del equipo dentro del contenedor
     host_root: Path = Path("/host")
 
-    # Segundos entre peticiones a cada motor. Con 13, Shazam aún rechaza algunas, pero
-    # separarlas más hace el análisis más lento (medido: design.md, apartado 5)
-    shazam_min_interval: float = Field(default=13, ge=0)
+    # Segundos entre peticiones a cada motor. Shazam admite 3 por minuto: con menos separación
+    # no va más rápido y rechaza las demás (medido: design.md, apartado 5)
+    shazam_min_interval: float = Field(default=20, ge=0)
     audd_min_interval: float = Field(default=0.2, ge=0)
 
     # Sin clave, AudD no está disponible

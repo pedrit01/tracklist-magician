@@ -29,7 +29,7 @@ export function App() {
         <Link to="/" className="brand">Tracklist Magician</Link>
         <nav aria-label="Principal">
           <NavLink to="/" end>Analizar</NavLink>
-          <NavLink to="/sesiones">Sesiones</NavLink>
+          <NavLink to="/sesiones">Historial</NavLink>
           <NavLink to="/biblioteca">Biblioteca</NavLink>
         </nav>
       </header>

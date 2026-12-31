@@ -3,8 +3,9 @@ La aplicación real con descarga y motor simulados, para probar la interfaz.
 
     python -m tests.e2e.server
 
-El motor se controla con POST /api/e2e/engine?mode=fast|slow|limited, y lo que tarda
-en indexarse cada canción con POST /api/e2e/library?seconds=1.
+El motor se controla con POST /api/e2e/engine?mode=fast|slow|limited|stops (el último
+responde a unos cuantos fragmentos y después limita las peticiones), y lo que tarda en
+indexarse cada canción con POST /api/e2e/library?seconds=1.
 """
 
 import asyncio
@@ -16,7 +17,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
-from src.core.merging import build_entries
+from src.core.merging import build_entries, separate_unanalyzed
 from src.core.models import Clip, Match
 from src.core.sampling import Precision
 from src.engines.base import EngineRateLimited
@@ -29,6 +30,8 @@ from src.web.store import JobStatus
 from tests.web.fakes import (FakeIndex, FakeSource, convert_fake, make_info, read_fake_details, write_fake_clip)
 
 DURATION = 600
+# Fragmentos a los que responde el motor en el modo `stops`, de 20
+ANSWERS_BEFORE_STOPPING = 8
 SONGS = [
     Match("Bossma 7", "Heroes (DJ Juanma Remix)", "1", label="Masters of Hardcore", isrc="NLA100700001"),
     Match("Angerfist", "Raise Cain (Masters of Hardcore Anthem 2007)", "2", label="Masters of Hardcore"),
@@ -67,7 +70,7 @@ class ScriptedEngine:
         self.requests = 0
 
     async def recognize(self, clip: Path, on_wait=None) -> Match | None:
-        if self.mode == "limited":
+        if self.mode == "limited" or (self.mode == "stops" and self.requests == ANSWERS_BEFORE_STOPPING):
             raise EngineRateLimited("Demasiadas peticiones")
         await asyncio.sleep(1.5 if self.mode == "slow" else 0.02)
         self.requests += 1
@@ -95,9 +98,10 @@ class ScriptedSource(FakeSource):
 
 
 def add_examples(store) -> None:
-    """Un archivo con de todo: 30 sesiones, una fallida y un tracklist largo."""
+    """Un archivo con de todo: 31 sesiones, una que se quedó a medias, otra que no empezó y un tracklist largo."""
     for index in range(28):
         _add(store, f"relleno{index:04}", [SONGS[index % 3]] * 2, title=f"Sesión de relleno {index + 1}")
+    _add_stopped(store)
     failed = store.add_set(make_info("fallida0001", 3600, title="Una sesión que no se pudo descargar"))
     job = store.add_job(failed.id, "shazam", Precision.NORMAL)
     store.stop_job(job.id, JobStatus.FAILED, "downloader_outdated", "La plataforma ha cambiado. Actualiza la aplicación")
@@ -114,6 +118,20 @@ def _add(store, external_id: str, matches: list[Match | None], **changes) -> Non
     store.complete_job(job.id, build_entries([Clip(60 * index, match) for index, match in enumerate(matches)], duration))
 
 
+def _add_stopped(store) -> None:
+    """Va por el minuto 20 de una hora."""
+    stored = store.add_set(make_info("parada00001", 3600, title="Una sesión que se quedó a medias"))
+    job = store.add_job(stored.id, "shazam", Precision.NORMAL)
+    store.set_clips_total(job.id, 120)
+    clips = [Clip(30 * index, SONGS[index // 6]) for index in range(40)]
+    for clip in clips:
+        store.save_clip(job.id, clip)
+    entries = build_entries(clips, stored.info.duration)
+    store.save_progress(job.id, separate_unanalyzed(entries, [clip.position for clip in clips], 30))
+    store.stop_job(job.id, JobStatus.FAILED, "engine_limited",
+                   "El motor está limitando las peticiones. Reinténtalo más tarde: se conserva lo ya reconocido")
+
+
 def add_music(folder: Path) -> None:
     for name, content in MUSIC.items():
         path = folder / name
@@ -124,6 +142,7 @@ def add_music(folder: Path) -> None:
 def create(folder: Path) -> FastAPI:
     # Ni el motor ni el índice simulados escuchan el audio
     jobs.extract_clip = library_search.extract_clip = write_fake_clip
+    jobs.has_sound = library_search.has_sound = lambda clip: True
     library.read_details, library.convert = read_fake_details, convert_fake
     host_root = folder / "host"
     add_music(host_root / MUSIC_DIR.lstrip("/"))

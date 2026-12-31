@@ -7,7 +7,7 @@ export function NotFoundPage({ message = "Esta página no existe" }: { message?:
   return (
     <div className="empty">
       <h1>{message}</h1>
-      <p><Link to="/sesiones">Ver todas las sesiones</Link></p>
+      <p><Link to="/sesiones">Ver el historial</Link></p>
     </div>
   );
 }

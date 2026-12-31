@@ -134,7 +134,9 @@ function LatestSets() {
       <ErrorMessage error={latest.error} onRetry={() => void latest.refetch()} />
       {latest.data?.total === 0 && <p>Aquí aparecerán las sesiones que analices.</p>}
       {latest.data && <SetList sets={latest.data.items.slice(0, 5)} heading="h3" />}
-      {latest.data && latest.data.total > 5 && <p><Link to="/sesiones">Ver las {latest.data.total} sesiones</Link></p>}
+      {latest.data && latest.data.total > 5 && (
+        <p><Link to="/sesiones">Ver el historial, {latest.data.total} sesiones</Link></p>
+      )}
     </section>
   );
 }

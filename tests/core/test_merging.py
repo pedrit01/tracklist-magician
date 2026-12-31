@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from src.core.merging import GAP_SECONDS, build_entries
+from src.core.merging import GAP_SECONDS, build_entries, separate_unanalyzed
 from src.core.models import Clip, Confidence, EntryKind, Match
 from src.core.sampling import CLIP_SECONDS, INTERVAL_SECONDS, Precision, first_pass
 
@@ -221,3 +221,60 @@ def test_only_the_library_can_correct_the_library():
               for first in (around, around_file) for middle in (other, other_file)}
     assert titles == {(around, other): ["Uno"], (around, other_file): ["Uno", "Dos", "Uno"],
                       (around_file, other): ["Uno"], (around_file, other_file): ["Uno"]}
+
+
+# --- Tramos sin analizar --------------------------------------------------------------
+
+def build_stopped(sequence, extra=(), interval=30, duration=600):
+    """Análisis que solo ha llegado a los fragmentos de `sequence`, y a los de `extra`."""
+    answered = [*clips(sequence, interval), *extra]
+    return separate_unanalyzed(build_entries(answered, duration), [clip.position for clip in answered], interval)
+
+
+def stretches(entries):
+    return [(entry.position, entry.end, entry.analyzed) for entry in entries if entry.kind is EntryKind.UNIDENTIFIED]
+
+
+def test_stopped_while_nothing_was_recognized():
+    entries = build_stopped("AA----")
+    assert summary(entries) == "A--"
+    assert stretches(entries) == [(42, 180, True), (180, 600, False)]
+
+
+def test_stopped_while_a_song_was_playing():
+    # Los 18 segundos entre el final del fragmento y el siguiente son muy pocos para otro tramo
+    assert stretches(build_stopped("AAAA")) == [(120, 600, False)]
+
+
+def test_stopped_at_the_beginning():
+    assert stretches(build_stopped("-")) == [(30, 600, False)]
+
+
+def test_the_library_recognizes_songs_further_on():
+    song = from_library("B", "B")
+    entries = build_stopped("AA-----", extra=[Clip(330, song), Clip(360, song)])
+    assert summary(entries) == "A--B-"
+    assert stretches(entries) == [(42, 210, True), (210, 330, False), (390, 600, False)]
+
+
+@pytest.mark.parametrize("missing, divided", [(1, False), (2, False), (3, True)])
+def test_a_few_missing_answers_do_not_divide_a_gap(missing, divided):
+    later = [Clip(position) for position in range(210 + 30 * missing, 600, 30)]
+    expected = [(0, 210, True), (210, 300, False), (300, 600, True)] if divided else [(0, 600, True)]
+    assert stretches(build_stopped("-------", extra=later)) == expected
+
+
+@pytest.mark.parametrize("precision", Precision)
+@pytest.mark.parametrize("seed", range(5))
+def test_a_complete_analysis_has_nothing_left(precision, seed):
+    positions = first_pass(1500, precision)
+    names = random.Random(seed).choices("AB-----", k=len(positions))
+    answered = [Clip(position, None if name == NOTHING else Match(name, name)) for position, name in zip(positions, names)]
+    entries = build_entries(answered, 1500)
+    assert separate_unanalyzed(entries, positions, INTERVAL_SECONDS[precision]) == entries
+
+
+def test_the_second_pass_does_not_change_what_was_reached():
+    first = build_stopped("AA------")
+    middles = [Clip(position) for position in range(75, 225, 30)]
+    assert build_stopped("AA------", extra=middles) == first

@@ -5,12 +5,16 @@ import shutil
 from pathlib import Path
 from typing import Callable, Collection, Mapping, Optional
 
-from src.core.library_runs import Hit
+from src.core.library_runs import CLEAR_SCORE, Hit
 from src.core.models import Match
 from src.library.files import AudioDetails, AudioFile
 from src.sources.downloader import SetInfo
 from src.sources.links import Platform, SetLink
 from src.web.library_files import Changes, FileStatus, LibraryFiles
+
+
+# Parecido de un fragmento que por sí solo no basta para reconocer una canción
+WEAK_SCORE = CLEAR_SCORE - 0.05
 
 
 async def write_fake_clip(audio: Path, position: int, target: Path, speed: float = 1.0) -> None:

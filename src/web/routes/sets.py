@@ -84,7 +84,7 @@ def _set_out(stored: StoredSet, services: Services) -> SetOut:
         **SetInfoOut.model_validate(info).model_dump(),
         id=stored.id, created_at=stored.created_at,
         job=JobOut.from_snapshot(services.jobs.snapshot(latest.id)) if latest else None,
-        analysis=AnalysisOut.model_validate(analysis) if analysis else None,
+        analysis=AnalysisOut.from_job(analysis) if analysis else None,
         has_edits=store.has_edits(stored.id),
         track_count=sum(row["kind"] == EntryKind.TRACK for row in entries),
         identified_percent=identified_percent(info.duration, unidentified) if analysis else None,

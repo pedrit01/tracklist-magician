@@ -11,8 +11,9 @@ from typing import Awaitable, Callable, Optional
 from src.core.models import Match
 from src.engines.base import Engine, EngineRateLimited, EngineUnavailable
 
-# Segundos de espera antes de cada nuevo intento
-RATE_LIMIT_WAITS = (5, 10, 20, 40)
+# Segundos de espera antes de cada nuevo intento, unos 5 minutos en total. Shazam puede rechazar
+# durante más de 100 segundos, y rendirse antes obliga a reanudar a mano un análisis largo
+RATE_LIMIT_WAITS = (5, 10, 20, 40, 80, 160)
 # Un corte de red se arregla enseguida o no se arregla: no merece la pena esperar tanto
 FAILURE_WAITS = (2, 4)
 # Si el motor pide esperar más que esto, es mejor fallar y que el usuario reintente luego

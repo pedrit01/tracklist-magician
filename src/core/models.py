@@ -66,3 +66,5 @@ class TracklistEntry:
     match: Optional[Match] = None
     # Sin lista del autor, o si no encaja, queda en None
     list_status: Optional[ListStatus] = None
+    # Solo en los tramos: False si no se ha llegado a preguntar por él
+    analyzed: bool = True

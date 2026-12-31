@@ -4,6 +4,7 @@ import { formatTime, songText } from "../format";
 interface Props {
   entries: Entry[];
   duration: number;
+  keyOf: (entry: Entry) => string | number;
   onSelect: (entryId: number) => void;
 }
 
@@ -13,7 +14,7 @@ interface Props {
  * Es un atajo para el ratón. Se oculta a los lectores de pantalla y al teclado
  * porque la lista de debajo dice lo mismo.
  */
-export function SetStrip({ entries, duration, onSelect }: Props) {
+export function SetStrip({ entries, duration, keyOf, onSelect }: Props) {
   const percent = (seconds: number) => `${(100 * seconds) / duration}%`;
   return (
     <div className="strip-frame" aria-hidden="true">
@@ -21,9 +22,10 @@ export function SetStrip({ entries, duration, onSelect }: Props) {
         {entries.map((entry, index) => {
           // Una canción suena hasta que empieza la siguiente o acaba la sesión
           const end = entries[index + 1]?.position ?? duration;
+          const name = entry.kind === "track" ? songText(entry) : entry.analyzed ? "Sin identificar" : "Sin analizar";
           return (
-            <div key={entry.id} className={`block block-${entryState(entry)}`} onClick={() => onSelect(entry.id)}
-              title={`${formatTime(entry.position)} ${entry.kind === "track" ? songText(entry) : "Sin identificar"}`}
+            <div key={keyOf(entry)} className={`block block-${entryState(entry)}`} onClick={() => onSelect(entry.id)}
+              title={`${formatTime(entry.position)} ${name}`}
               style={{ left: percent(entry.position), width: percent(end - entry.position) }}>
               <span>{entry.title}</span>
             </div>
@@ -51,10 +53,10 @@ export function TimeScale({ duration }: { duration: number }) {
   );
 }
 
-export type EntryState = "gap" | "doubtful" | "edited" | "confirmed" | "sure";
+export type EntryState = "pending" | "gap" | "doubtful" | "edited" | "confirmed" | "sure";
 
 export function entryState(entry: Entry): EntryState {
-  if (entry.kind === "unidentified") return "gap";
+  if (entry.kind === "unidentified") return entry.analyzed ? "gap" : "pending";
   if (entry.confidence === "doubtful") return "doubtful";
   if (entry.edited) return "edited";
   return entry.confirmed ? "confirmed" : "sure";

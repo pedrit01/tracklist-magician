@@ -15,7 +15,7 @@ from src.core.song_names import SongName
 # Separación máxima entre dos fragmentos de la misma canción
 MAX_GAP_SECONDS = 90
 # Parecido con el que basta un solo fragmento
-CLEAR_SCORE = 0.25
+CLEAR_SCORE = 0.20
 # Diferencia admitida entre lo que avanza el archivo y lo que debería, por segundo de sesión
 RATE_TOLERANCE = 0.05
 # Letras en común al principio para que un título sea el otro con la versión al lado

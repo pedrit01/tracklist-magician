@@ -13,7 +13,7 @@ from src.sources.downloader import SetInfo
 from src.sources.links import MAX_LINK_LENGTH, Platform, link_at
 from src.web.archive import ArchivedSet, ArchivePage
 from src.web.jobs import JobSnapshot
-from src.web.store import JobStatus
+from src.web.store import JobStatus, StoredJob
 
 # Los números de SQLite tienen un máximo; la sesión más larga queda muy por debajo
 Seconds = Annotated[int, Field(ge=0, le=10**9)]
@@ -137,6 +137,7 @@ class EntryOut(BaseModel):
     kind: EntryKind
     position: int
     end_position: int
+    analyzed: bool                     # False en los tramos por los que no se ha llegado a preguntar
     artist: str
     title: str
     version: str
@@ -165,12 +166,20 @@ class EntryOut(BaseModel):
                    set_url=link_at(info.platform, info.url, row["position"]))
 
 
-class AnalysisOut(Schema):
+class AnalysisOut(BaseModel):
     """El análisis del que sale el tracklist que se muestra."""
 
+    job_id: int
     engine: str
     precision: Precision
-    finished_at: Optional[str]
+    is_complete: bool                  # si no, el tracklist es lo que se ha encontrado hasta ahora
+    percent: int                       # parte del análisis que está hecha
+    finished_at: Optional[str]         # None si está en marcha
+
+    @classmethod
+    def from_job(cls, job: StoredJob) -> "AnalysisOut":
+        return cls(job_id=job.id, engine=job.engine, precision=job.precision, percent=job.percent,
+                   is_complete=job.status is JobStatus.COMPLETED, finished_at=job.finished_at)
 
 
 class SetOut(SetInfoOut):
@@ -224,9 +233,11 @@ class ArchivedSetOut(Schema):
     thumbnail_url: Optional[str]
     duration: float
     status: JobStatus
+    error_message: Optional[str]
     analyzed_at: str
     track_count: int
     identified_percent: Optional[int]
+    analyzed_percent: Optional[int]    # None sin tracklist; 100 si es de un análisis completo
     matches: list[MatchOut]
 
     @classmethod

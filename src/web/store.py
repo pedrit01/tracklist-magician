@@ -53,6 +53,11 @@ class StoredJob:
     started_at: Optional[str]
     finished_at: Optional[str]
 
+    @property
+    def percent(self) -> int:
+        """Parte del análisis que está hecha."""
+        return done_percent(self.status, self.clips_done, self.clips_total)
+
 
 class Store:
     def __init__(self, database: Database):
@@ -94,11 +99,13 @@ class Store:
     def add_job(self, set_id: int, engine: str, precision: Precision) -> StoredJob:
         """Pone en cola un análisis nuevo.
 
-        Los anteriores que no llegaron a dar un tracklist ya no sirven y se borran.
+        Los que se quedaron a medias ya no sirven y se borran, salvo el del tracklist que se muestra.
         """
         with self._database.transaction() as connection:
             connection.execute(
-                "DELETE FROM jobs WHERE set_id = ? AND status IN ('failed', 'cancelled')", (set_id,))
+                """DELETE FROM jobs WHERE set_id = ? AND status IN ('failed', 'cancelled')
+                                      AND id IS NOT (SELECT active_job_id FROM sets WHERE sets.id = jobs.set_id)""",
+                (set_id,))
             job_id = connection.execute(
                 """INSERT INTO jobs (set_id, engine, precision, status, queue_order, created_at)
                    VALUES (?, ?, ?, 'queued', (SELECT COALESCE(MAX(queue_order), 0) + 1 FROM jobs), ?)""",
@@ -150,26 +157,35 @@ class Store:
 
     def stop_job(self, job_id: int, status: JobStatus, code: Optional[str] = None,
                  message: Optional[str] = None) -> None:
-        """Termina un análisis sin tracklist. No cambia uno que ya había terminado."""
+        """Termina un análisis antes de tiempo. No cambia uno que ya había terminado."""
         with self._database.transaction() as connection:
             connection.execute(
                 f"""UPDATE jobs SET status = ?, error_code = ?, error_message = ?, finished_at = ?
                     WHERE id = ? AND {_IS_OPEN}""", (status, code, message, _now(), job_id))
 
-    def complete_job(self, job_id: int, entries: Iterable[TracklistEntry]) -> None:
-        """Guarda el tracklist y sustituye al anterior, todo a la vez."""
+    def save_progress(self, job_id: int, entries: Iterable[TracklistEntry]) -> None:
+        """Guarda el tracklist de un análisis en marcha, si no hay ya uno mejor.
+
+        Lo es el de un análisis completo, o el de otro a medias que llegó más lejos.
+        """
+        job = self.get_job(job_id)
+        shown_id = self.get_set(job.set_id).active_job_id
+        shown = self.get_job(shown_id) if shown_id not in (None, job_id) else None
+        if shown and (shown.status is JobStatus.COMPLETED or shown.percent > job.percent):
+            return
+        rows = [_entry_values(job.set_id, entry) for entry in entries]
+        if shown_id == job_id and [_detected(row) for row in rows] == self._detected_entries(job.set_id):
+            return      # nada nuevo: así un reintento que no avanza conserva las correcciones
         with self._database.transaction() as connection:
-            set_id = connection.execute("SELECT set_id FROM jobs WHERE id = ?", (job_id,)).fetchone()["set_id"]
-            connection.execute("DELETE FROM entries WHERE set_id = ?", (set_id,))
-            connection.executemany(
-                """INSERT INTO entries (set_id, kind, position, end_position, artist, title, version, confidence,
-                                        detections, label, isrc, artwork_url, link, library_path, list_status,
-                                        original_json, search_text)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                [_entry_values(set_id, entry) for entry in entries])
+            _replace_tracklist(connection, job_id, job.set_id, rows)
+
+    def complete_job(self, job_id: int, entries: Iterable[TracklistEntry]) -> None:
+        """Guarda el tracklist definitivo y sustituye al anterior, todo a la vez."""
+        set_id = self.get_job(job_id).set_id
+        with self._database.transaction() as connection:
+            _replace_tracklist(connection, job_id, set_id, [_entry_values(set_id, entry) for entry in entries])
             connection.execute("UPDATE jobs SET status = 'completed', finished_at = ? WHERE id = ?",
                                (_now(), job_id))
-            connection.execute("UPDATE sets SET active_job_id = ? WHERE id = ?", (job_id, set_id))
             connection.execute("DELETE FROM jobs WHERE set_id = ? AND id <> ?", (set_id, job_id))
 
     def fail_interrupted_jobs(self) -> None:
@@ -210,9 +226,28 @@ class Store:
         return self._database.query(
             "SELECT * FROM entries WHERE set_id = ? AND NOT deleted ORDER BY position, id", (set_id,))
 
+    def _detected_entries(self, set_id: int) -> list[tuple[str, bool]]:
+        return [_detected(row) for row in self._database.query(
+            "SELECT * FROM entries WHERE set_id = ? AND original_json IS NOT NULL ORDER BY id", (set_id,))]
+
 
 _SELECT_JOB = "SELECT *, (SELECT COUNT(*) FROM clips WHERE job_id = jobs.id) AS clips_done FROM jobs"
 _IS_OPEN = "status IN ('queued', 'downloading', 'recognizing')"
+_INSERT_ENTRY = """
+    INSERT INTO entries (set_id, kind, position, end_position, analyzed, artist, title, version, confidence,
+                         detections, label, isrc, artwork_url, link, library_path, list_status, original_json,
+                         search_text)
+    VALUES (:set_id, :kind, :position, :end_position, :analyzed, :artist, :title, :version, :confidence,
+            :detections, :label, :isrc, :artwork_url, :link, :library_path, :list_status, :original_json,
+            :search_text)
+"""
+
+
+def done_percent(status: JobStatus, clips_done: int, clips_total: int) -> int:
+    if status is JobStatus.COMPLETED:
+        return 100
+    # Con la primera pasada hecha falta la segunda: aún no es el 100 %
+    return min(99, 100 * clips_done // clips_total) if clips_total else 0
 
 
 def _now() -> str:
@@ -238,14 +273,24 @@ def _read_job(row: Optional[sqlite3.Row]) -> Optional[StoredJob]:
                      finished_at=row["finished_at"])
 
 
-def _entry_values(set_id: int, entry: TracklistEntry) -> tuple:
+def _detected(row: sqlite3.Row | dict) -> tuple[str, bool]:
+    """Lo que salió del análisis en una entrada, sin lo que haya cambiado el usuario."""
+    return row["original_json"], bool(row["analyzed"])
+
+
+def _replace_tracklist(connection: sqlite3.Connection, job_id: int, set_id: int, rows: list[dict]) -> None:
+    connection.execute("DELETE FROM entries WHERE set_id = ?", (set_id,))
+    connection.executemany(_INSERT_ENTRY, rows)
+    connection.execute("UPDATE sets SET active_job_id = ? WHERE id = ?", (job_id, set_id))
+
+
+def _entry_values(set_id: int, entry: TracklistEntry) -> dict:
     match = entry.match or Match(artist="", title="")
     # Sin el archivo de la biblioteca: corregir el nombre no lo cambia, así que no hay que restaurarlo
     original = {"kind": entry.kind, "position": entry.position, "end_position": entry.end, "artist": match.artist,
                 "title": entry.title, "version": entry.version, "confidence": entry.confidence, "label": match.label,
                 "isrc": match.isrc, "artwork_url": match.artwork_url, "link": match.link,
                 "list_status": entry.list_status}
-    return (set_id, entry.kind, entry.position, entry.end, match.artist, entry.title, entry.version,
-            entry.confidence, entry.detections, match.label, match.isrc, match.artwork_url, match.link,
-            match.library_path, entry.list_status, json.dumps(original, ensure_ascii=False),
-            normalize(f"{match.artist} {entry.title} {entry.version}"))
+    return {"set_id": set_id, **original, "detections": entry.detections, "library_path": match.library_path,
+            "analyzed": entry.analyzed, "original_json": json.dumps(original, ensure_ascii=False),
+            "search_text": normalize(f"{match.artist} {entry.title} {entry.version}")}

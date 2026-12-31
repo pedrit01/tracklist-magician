@@ -72,4 +72,5 @@ def test_updating_an_older_version_keeps_its_data(tmp_path, version):
     old.close()
     updated = Database(tmp_path / "a.sqlite3")
     assert tuple(updated.query_one("SELECT title, description FROM sets")) == ("t", None)
-    assert tuple(updated.query_one("SELECT title, list_status, library_path FROM entries")) == ("Mía", None, None)
+    entry = updated.query_one("SELECT title, list_status, library_path, analyzed FROM entries")
+    assert tuple(entry) == ("Mía", None, None, 1)

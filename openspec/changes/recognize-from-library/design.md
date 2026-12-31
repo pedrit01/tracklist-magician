@@ -27,30 +27,51 @@ La motivación está en `proposal.md`. Lo que condiciona el diseño:
 
 El 30 y el 31 de diciembre de 2026, con nueve sesiones reales y fragmentos de 12 s cada 30 s.
 
-**Reconocimiento.** Seis sesiones con tracklist publicado, 908 fragmentos, índice de 1.863 canciones con las decisiones 4 y 5:
+**Reconocimiento.** Seis sesiones con tracklist publicado, 908 fragmentos, con la biblioteca completa (28.912 canciones) y las decisiones 4 y 5:
 
 | sesión | fragmentos con canción | canciones de la lista |
 | --- | --- | --- |
 | Cantaditas remember | 183 de 186 | 20 de 20 |
 | Cantaditas de los 2000 | 133 de 166 | 17 de 21 |
-| Newstyle cantado (DjZero, 2016) | 83 de 135 | 21 de 31 |
-| Early hardcore | 52 de 184 | 10 de 41 |
+| Newstyle cantado (DjZero, 2016) | 91 de 135 | 23 de 31 |
+| Early hardcore | 53 de 184 | 11 de 41 |
 | Gabber clásico | 33 de 118 | 7 de 28 |
 | Hardstyle 2008-2011 | 7 de 119 | 2 de 27 |
 
-De los 491 fragmentos con canción, 485 son de la lista. Los otros 6 son un tema que suena y que falta en ella, porque el autor la publicó con un trozo cortado. Lo que no se reconoce es, sobre todo, música que el usuario no tiene.
+De los 500 fragmentos con canción, 493 son de la lista. Los otros 7 son dos temas que suenan y que faltan en ella: uno, porque el autor la publicó con un trozo cortado; el otro solo suena mezclado. Lo que no se reconoce es, sobre todo, música que el usuario no tiene.
 
-Con un índice de unas 6.000 canciones el resultado se mantiene: 491 fragmentos y ninguna canción equivocada. Queda por repetir con la biblioteca completa.
+El tamaño del índice apenas influye: con la misma regla y 1.863, 6.000 y 28.912 canciones se reconocían 491, 491 y 495 fragmentos.
 
-**Frente a Shazam**, en los mismos 75 fragmentos: Shazam acertó 64 y falló 5; la biblioteca acertó 39 y no falló ninguno. Shazam tarda unos 19 s por petición, más de una hora por sesión; la biblioteca, un par de minutos en total. En música actual y comercial, Shazam acertó 42 de 46. Por eso van los dos: la biblioteca primero y el motor para el resto.
+**Silencio.** Fue el único origen de canciones equivocadas con la biblioteca completa: tres fragmentos del principio o del final de una sesión, en silencio, que se parecían a temas que también lo tienen. Con 5 s de silencio en el fragmento, la puntuación no pasa de 0,13; desde unos 8 s supera el umbral, y con 12 llega a 0,64. Con más de 5 s tampoco se reconoce ya la canción que suena, así que esos fragmentos no se buscan.
 
-**Crear el índice**, con 8 hilos: 4,2 canciones por segundo, unas 2 horas para toda la carpeta. Cada canción ocupa unos 46 KB, 1,3 GB en total. El archivo es algo mayor, porque no puede reutilizar espacio mientras alguien lo lee: un análisis durante la creación lo hizo crecer 13 MB, y una consulta de 12 minutos, casi 2 GB. Por eso se busca por tandas de pocos segundos.
+**Frente a Shazam**, en los mismos 75 fragmentos: Shazam acertó 64 y falló 5; la biblioteca acertó 39 y no falló ninguno. Shazam tarda unos 20 s por petición, más de una hora por sesión; la biblioteca, un par de minutos en total. En música actual y comercial, Shazam acertó 42 de 46. Por eso van los dos: la biblioteca primero y el motor para el resto.
+
+**Con la aplicación completa**, preguntando a Shazam por lo que no está en la biblioteca, con precisión normal. No se perdió ningún fragmento:
+
+| sesión | tiempo | peticiones a Shazam | canciones de la lista | equivocadas |
+| --- | --- | --- | --- | --- |
+| Cantaditas remember, 93 min | 2 min | 2 | 20 de 20 | 2 dudosas |
+| Cantaditas de los 2000, 83 min | 12 min | 34 | 20 de 21 | 3 dudosas y 1 segura |
+| Newstyle cantado, 68 min | 21 min | 60 | 27 de 31 | 1 dudosa |
+
+La canción que falta en la segunda no llega a sonar, y las cuatro de la tercera salen como propuestas del autor. Todas las equivocadas vienen de Shazam. La que se dio por segura era una mezcla comercial de varios temas; desde entonces se descartan, como las sesiones de otros DJ. Las tres pruebas son anteriores a esa regla y a la del silencio.
+
+**Crear el índice**, con 8 hilos y el equipo en uso: 3,3 canciones por segundo, 2 h 15 min para las últimas 26.556. En total son 28.912 canciones y 1,2 GB; 54 archivos quedaron fuera por su duración y 60 no se pueden leer: 59 están llenos de ceros y uno no tiene sonido. El archivo es algo mayor, porque no puede reutilizar espacio mientras alguien lo lee: un análisis durante la creación lo hizo crecer 13 MB, y una consulta de 12 minutos, casi 2 GB. Por eso se busca por tandas de pocos segundos.
 
 **Quitar canciones** recorre todo el índice: 8,5 s con 9.000, tanto si se quitan 50 como 500.
 
-**Buscar una sesión** de 93 minutos: 91 s, con el índice creándose a la vez.
+**Buscar una sesión** con la biblioteca completa: 76 s para una de 83 minutos y 70 s para otra de 68.
 
-**Ajustes de la regla.** Con un umbral para un solo fragmento de 0,20, 0,25 y 0,30 se reconocen 499, 491 y 487 fragmentos; con una separación máxima de 60, 90 y 150 segundos, 485, 491 y 494. Ninguna combinación añadió canciones equivocadas, así que se usan los valores centrales.
+**Ajustes de la regla.** Fragmentos reconocidos en las nueve sesiones según el umbral para uno solo. Los intermedios caen a medio camino de los demás y no se usaron para elegirlo:
+
+| umbral | 1.320 fragmentos | 1.327 intermedios |
+| --- | --- | --- |
+| 0,30 | 735 | 715 |
+| 0,25 | 743 | 722 |
+| 0,20 | 752 | 732 |
+| 0,16 | 762 | 743 |
+
+Lo que añade 0,20 sobre 0,25 es correcto en las dos mitades: la misma canción está en los fragmentos de al lado. Con 0,16 ya aparece una que seguramente no suena. Con una separación máxima de 60, 90, 120 y 150 segundos se reconocen 737, 752, 754 y 758; se usa 90, el mismo límite que para los tramos sin identificar.
 
 ## Decisions
 
@@ -86,11 +107,13 @@ Al arrancar y al empezar cada actualización se comprueba que el índice sigue a
 Olaf da para cada fragmento varios candidatos con su puntuación, el punto del archivo y la velocidad. Un candidato suelto no es de fiar: los temas de estos estilos comparten bombos y bucles. La regla, en `core/library_runs.py`:
 
 1. Los candidatos del mismo archivo se encadenan si están a 90 s como máximo y el avance en el archivo coincide con el de la sesión a la velocidad medida, con un 5 % de margen.
-2. Se acepta una cadena de dos o más, o un candidato solo con 0,25 o más de puntuación.
+2. Se acepta una cadena de dos o más, o un candidato solo con 0,20 o más de puntuación.
 3. Las cadenas con títulos iguales o parecidos, a menos de 90 s, son la misma canción en varios archivos. Se queda el nombre de la más larga.
 4. Cada fragmento es de la canción que coincide en él con más puntuación. Si no coincide ninguna, de la que lo abarca.
 
 Cada fragmento se busca a su velocidad y un 12 % más lento. Olaf cubre alrededor de un 10 % por cada lado, así que entre los dos llegan a temas un 25 % acelerados.
+
+Los fragmentos con más de 5 s de silencio no se buscan ni se envían al motor: el silencio digital se parece mucho al de cualquier otro archivo. Se comprueba en el propio fragmento, ya cortado, buscando décimas de segundo por debajo de unos -60 dB.
 
 ### 6. Dónde encaja en el análisis
 `JobManager` busca todas las posiciones de la pasada en la biblioteca, guarda como fragmentos las aceptadas y pregunta al motor por el resto. Los candidatos de la primera pasada se conservan para la segunda: un fragmento intermedio puede completar una cadena.

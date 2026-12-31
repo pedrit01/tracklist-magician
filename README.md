@@ -21,9 +21,11 @@ En Linux, si el contenedor no arranca y `docker compose logs` dice que no se pue
 ## Usar
 
 1. Pega el enlace de una sesión. Verás su título y su duración antes de empezar.
-2. Elige la precisión y analiza. Puedes cerrar la página: el análisis sigue, y las sesiones se analizan de una en una.
-3. Revisa el tracklist. Las canciones que solo se han reconocido una vez salen como dudosas, y los tramos sin reconocer también se ven. Puedes corregir, añadir, confirmar o borrar canciones, y abrir la sesión en su minuto. Mixcloud no permite enlazar a un minuto, así que ahí se abre desde el principio.
+2. Elige la precisión y analiza. Las canciones van apareciendo según se reconocen. Puedes cerrar la página: el análisis sigue, y las sesiones se analizan de una en una.
+3. Revisa el tracklist. Las canciones que Shazam solo ha reconocido una vez salen como dudosas, y los tramos sin reconocer también se ven. Puedes corregir, añadir, confirmar o borrar canciones, y abrir la sesión en su minuto. Mixcloud no permite enlazar a un minuto, así que ahí se abre desde el principio.
 4. Copia el tracklist o expórtalo.
+
+Si el análisis falla o lo cancelas, conservas lo que haya encontrado hasta ese momento: puedes corregirlo y exportarlo igual, y al continuarlo solo se analiza lo que falta. En **Historial** están todas las sesiones con su resultado, también las que no terminaron, y puedes buscar en ellas por sesión, canal, artista o canción.
 
 Si el autor publica el tracklist en la descripción de la sesión, la aplicación lo compara con lo reconocido: confirma las canciones que coinciden, señala las que no están y propone como dudosas las que faltan. Si la lista no lleva minutos, el de las propuestas es aproximado. Las sesiones que ya tenías la aprovechan al volver a analizarlas.
 
@@ -31,7 +33,7 @@ Si el autor publica el tracklist en la descripción de la sesión, la aplicació
 | --- | --- | --- |
 | Rápida | 60 segundos | unos 20 minutos |
 | Normal | 30 segundos | unos 40 minutos |
-| Exhaustiva | 15 segundos | unos 75 minutos |
+| Exhaustiva | 15 segundos | unos 80 minutos |
 
 En hardcore, newstyle y otros estilos los DJ aceleran los temas, y Shazam no los reconoce así. Por eso, cuando un fragmento falla, la aplicación lo prueba también un 6 % y un 12 % más lento. Encuentra más canciones, pero tarda más: si Shazam apenas reconoce nada, hasta cuatro veces los tiempos de la tabla. Shazam limita las peticiones, y la aplicación espera cuando se lo pide.
 
@@ -49,7 +51,7 @@ Es opcional. La aplicación puede crear un índice de las canciones que tienes y
    ```
 
 2. Ejecuta `docker compose up -d` y abre **Biblioteca**.
-3. Pulsa **Crear el índice**. Con 30.000 canciones son unas 2 horas y 2 GB en `data/library`. Mientras tanto puedes usar la aplicación, y si lo cancelas o la reinicias, después continúa donde estaba.
+3. Pulsa **Crear el índice**. Con 30.000 canciones son unas 2 horas y media y entre 1 y 2 GB en `data/library`. Mientras tanto puedes usar la aplicación, y si lo cancelas o la reinicias, después continúa donde estaba.
 
 Cuando añadas, cambies o borres música, pulsa **Actualizar**: solo se procesa lo que ha cambiado. Para reconocer canciones no hace falta tener el disco conectado; para actualizar, sí.
 
@@ -77,7 +79,7 @@ TLM_MAX_DURATION_HOURS=8
 | `TLM_MUSIC_EXCLUDE` | | Nombres de las subcarpetas que no se indexan, separados por comas |
 | `TLM_DISKS_DIR` | `/Volumes` | Carpeta de este equipo que la aplicación puede leer. Tiene que contener la de tu música |
 | `TLM_MAX_DURATION_HOURS` | `6` | Duración máxima de una sesión |
-| `TLM_SHAZAM_MIN_INTERVAL` | `13` | Segundos entre peticiones a Shazam. Con menos, rechaza más |
+| `TLM_SHAZAM_MIN_INTERVAL` | `20` | Segundos entre peticiones a Shazam. Admite 3 por minuto: con menos, las rechaza y no va más rápido |
 | `TLM_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Nombres con los que se puede abrir la aplicación |
 
 Si el puerto 8001 está ocupado, cambia el primer `8001` de la línea `127.0.0.1:8001:8001` de `docker-compose.yml`.

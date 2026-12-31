@@ -18,10 +18,18 @@ from src.core.file_names import read_song_name
     ("02 Take U Back.mp3", ("", "Take U Back")),
     ("B.In By Pass.wav", ("", "In By Pass")),
     ("187.mp3", ("", "187")),
+    # Guion largo, y la marca invisible que le pone Discogs
+    ("Hector Alias – Don't Wanna Be Alone.wav", ("Hector Alias", "Don't Wanna Be Alone")),
+    ("Lash \u200e– It's Over Now.mp3", ("Lash", "It's Over Now")),
+    ("Dr. Madness \u200e- Savage Man.mp3", ("Dr. Madness", "Savage Man")),
     # Calidad del archivo
     ("BossMa - Chawicha -320.mp3", ("BossMa", "Chawicha")),
     ("Angerfist - Sky (WEB).flac", ("Angerfist", "Sky")),
     ("Charlotte - The Web.mp3", ("Charlotte", "The Web")),
+    # Año
+    ("DJ Oskar ft Lucy - All I Want (2008).mp3", ("DJ Oskar ft Lucy", "All I Want")),
+    ("DHT - Total Eclipse Of The Heart (Jump Mix) [2001].mp3", ("DHT", "Total Eclipse Of The Heart (Jump Mix)")),
+    ("Charli XCX - 1999.mp3", ("Charli XCX", "1999")),
     # Números y signos que son del nombre
     ("3 Styles - It's Not Over.mp3", ("3 Styles", "It's Not Over")),
     ("D.W.X. - Foo.mp3", ("D.W.X.", "Foo")),
@@ -72,6 +80,8 @@ def test_good_tags_are_kept(file_name, artist, title):
      ("BANDIDO", "I DROVE ALL NITE")),
     ("B1.Rapid Beat.wav", "", "B1 - DJ PILDO - RAPID BEAT", ("DJ PILDO", "RAPID BEAT")),
     ("DJ Tronic - Fight Music.mp3", "DJ Tronic", "A2 - Fight Music", ("DJ Tronic", "Fight Music")),
+    ("Da Tekno Warriors - Are You Serious.mp3", "", "10. Da Tekno Warriors – Are You Serious",
+     ("Da Tekno Warriors", "Are You Serious")),
 ])
 def test_a_title_with_the_artist_or_the_side_is_split(file_name, artist, title, expected):
     assert read_song_name(file_name, artist, title) == expected

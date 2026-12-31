@@ -62,7 +62,7 @@ El sistema SHALL espaciar las peticiones según el intervalo mínimo configurado
 - **THEN** el análisis continúa sin perder ese fragmento y el progreso indica que está esperando
 
 #### Scenario: Límite persistente
-- **WHEN** el motor sigue rechazando el mismo fragmento tras 5 intentos
+- **WHEN** el motor sigue rechazando el mismo fragmento durante más de 5 minutos
 - **THEN** el análisis falla indicando que el motor está limitando las peticiones, y conserva lo ya reconocido para el reintento
 
 ### Requirement: Distinguir fallo de no reconocido

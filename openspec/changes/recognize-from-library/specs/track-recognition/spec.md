@@ -21,6 +21,17 @@ Si hay canciones indexadas, cada pasada SHALL buscar todos sus fragmentos en la 
 - **WHEN** el índice no se puede leer
 - **THEN** el análisis continúa preguntando al motor por todos los fragmentos
 
+### Requirement: Fragmentos en silencio
+Un fragmento con más de 5 segundos de silencio MUST NOT buscarse en la biblioteca ni enviarse al motor. SHALL contar como analizado y sin reconocer.
+
+#### Scenario: La sesión acaba en silencio
+- **WHEN** los dos últimos minutos de una sesión no tienen sonido, y hay canciones en la biblioteca que también acaban en silencio
+- **THEN** no se reconoce ninguna canción en ellos y no se hacen peticiones
+
+#### Scenario: Pausa dentro de una canción
+- **WHEN** una canción de la biblioteca se reconoce antes y después de un fragmento en silencio
+- **THEN** ese fragmento también es de la canción
+
 ### Requirement: Aceptar una canción de la biblioteca
 Una coincidencia SHALL aceptarse si varios fragmentos, separados 90 segundos como máximo, caen en el mismo archivo y avanzan en él al ritmo de la sesión, o si la de un solo fragmento es muy clara. Los fragmentos que queden entre dos aceptados SHALL ser de la misma canción, salvo que otra aceptada coincida en ellos. Si coinciden varias, SHALL ganar la más clara en cada fragmento.
 

@@ -19,11 +19,16 @@ def archive(api):
             store = api.services.store
             set_id = store.add_set(make_info(external_id, **{"duration": 300, **changes})).id
             job = store.add_job(set_id, "shazam", Precision.NORMAL)
+            clips = [Clip(60 * index, Match(artist, title)) for index, (artist, title) in enumerate(songs)]
             if finished:
-                clips = [Clip(60 * index, Match(artist, title)) for index, (artist, title) in enumerate(songs)]
                 store.complete_job(job.id, build_entries(clips, 300))
-            else:
-                store.stop_job(job.id, JobStatus.FAILED, "x", "Motivo")
+                return set_id
+            store.set_clips_total(job.id, 10)
+            for clip in clips:
+                store.save_clip(job.id, clip)
+            if clips:
+                store.save_progress(job.id, build_entries(clips, 300))
+            store.stop_job(job.id, JobStatus.FAILED, "x", "Motivo")
             return set_id
         return api.in_loop(save)
 
@@ -53,13 +58,22 @@ def test_item(archive):
     archive.add("1", [("Angerfist", "Uno"), ("Miss K8", "Dos")])
     item = archive.find()["items"][0]
     assert (item["track_count"], item["identified_percent"], item["status"]) == (2, 24, "completed")
+    assert (item["analyzed_percent"], item["error_message"]) == (100, None)
     assert item["matches"] == []
 
 
 def test_unfinished_sets_are_listed(archive):
     archive.add("1", finished=False)
     item = archive.find()["items"][0]
-    assert (item["status"], item["track_count"], item["identified_percent"]) == ("failed", 0, None)
+    assert (item["status"], item["error_message"]) == ("failed", "Motivo")
+    assert (item["track_count"], item["identified_percent"], item["analyzed_percent"]) == (0, None, None)
+
+
+def test_unfinished_sets_show_their_result(archive):
+    archive.add("1", [("Angerfist", "Uno"), ("Miss K8", "Dos")], finished=False)
+    [item] = archive.find(q="miss k8")["items"]
+    assert (item["status"], item["error_message"], item["matches"][0]["title"]) == ("failed", "Motivo", "Dos")
+    assert (item["track_count"], item["identified_percent"], item["analyzed_percent"]) == (2, 24, 20)
 
 
 def test_search_by_song(archive):

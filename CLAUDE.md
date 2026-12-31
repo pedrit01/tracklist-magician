@@ -79,5 +79,6 @@ There is no linter or formatter configured.
 - `src/process.py` runs external programs (ffmpeg, yt-dlp, Olaf) and kills them when the task is cancelled.
 - `src/web/` is the FastAPI service. `create_app(settings)` builds the app and `python -m src.web` starts it with a single process, because running jobs live in memory.
 - `frontend/src/api/types.ts` mirrors `src/web/schemas.py` by hand: change both together. `useLiveSet` follows a running job over SSE and falls back to polling.
+- The tracklist is saved after every answered clip, so `sets.active_job_id` can point to an analysis that is running, failed or cancelled. A complete tracklist is only replaced by another complete one (`Store.save_progress`).
 - Settings are `TLM_*` environment variables (`web/settings.py`). Error messages name the variable but never its value, so the AudD token can't reach the logs.
 - Every API error is `{"code", "message"}` with the message in Spanish. Raise `ApiError` for expected ones (`web/errors.py`).

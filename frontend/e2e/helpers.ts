@@ -12,7 +12,8 @@ export function newLink(prefix = "video"): string {
   return `https://youtu.be/${unique.padEnd(11, "x").slice(0, 11)}`;
 }
 
-export async function setEngine(page: Page, mode: "fast" | "slow" | "limited") {
+/** `stops` responde a 8 de los 20 fragmentos y después limita las peticiones. */
+export async function setEngine(page: Page, mode: "fast" | "slow" | "limited" | "stops") {
   await page.request.post(`/api/e2e/engine?mode=${mode}`);
 }
 
@@ -23,11 +24,11 @@ export async function analyze(page: Page, link = newLink()) {
   await page.waitForURL(/\/sesiones\/\d+/);
 }
 
-/** Analiza una sesión y espera a su tracklist. */
+/** Analiza una sesión y espera a que termine. */
 export async function analyzed(page: Page) {
   await setEngine(page, "fast");
   await analyze(page);
-  await expect(page.getByRole("heading", { name: "Tracklist", exact: true })).toBeVisible();
+  await expect(page.getByText(/^\d+ canciones, .* Analizada el /)).toBeVisible();
 }
 
 export const rows = (page: Page) => page.locator("ol.entries > li");
