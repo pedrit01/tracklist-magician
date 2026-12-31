@@ -1,0 +1,7 @@
+fastapi==0.170.7
+uvicorn[standard]==0.58.0
+pydantic-settings==2.16.4
+openpyxl==3.1.5
+aiohttp==3.14.5
+shazamio==0.9.0
+yt-dlp[default,deno]==2026.12.12

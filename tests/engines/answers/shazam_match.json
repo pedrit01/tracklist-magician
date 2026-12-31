@@ -1,0 +1,46 @@
+{
+  "matches": [
+    {
+      "id": "591262572",
+      "offset": 51.240851562,
+      "timeskew": 0.037379146,
+      "frequencyskew": -0.00028187037
+    }
+  ],
+  "track": {
+    "layout": "5",
+    "type": "MUSIC",
+    "key": "591262572",
+    "title": "Tanya (Maybe Life)",
+    "subtitle": "Fred again..",
+    "images": {
+      "coverart": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/33/63/70/336370d7-e9d8-dad9-a8ec-2e21680366c6/190296363337.jpg/400x400cc.jpg"
+    },
+    "url": "https://www.shazam.com/track/591262572/tanya-maybe-life",
+    "genres": {
+      "primary": "Electronic"
+    },
+    "isrc": "GBAHS2101343",
+    "sections": [
+      {
+        "type": "SONG",
+        "tabname": "Song",
+        "metadata": [
+          {
+            "title": "Album",
+            "text": "Actual Life 2 (February 2 - October 15 2021)"
+          },
+          {
+            "title": "Label",
+            "text": "Atlantic Records UK"
+          },
+          {
+            "title": "Released",
+            "text": "2021"
+          }
+        ]
+      }
+    ]
+  },
+  "tagid": "824A0726-0BD2-4ED0-BF02-760D1F68F6A1"
+}

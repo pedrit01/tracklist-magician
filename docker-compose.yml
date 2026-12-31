@@ -1,0 +1,38 @@
+# Arranca Tracklist Magician:
+#
+#   docker compose up -d
+#
+# Después abre http://localhost:8001. La configuración opcional va en un archivo
+# .env junto a este; el README explica cada variable.
+#
+# Descarga la imagen publicada de esta versión y, si no puede, la construye. Para
+# construirla con el código de esta carpeta: docker compose up -d --build
+services:
+  tracklist-magician:
+    image: ghcr.io/pedrit01/tracklist-magician:0.0.1
+    build: .
+    container_name: tracklist-magician
+    restart: unless-stopped
+    # Solo accesible desde este equipo: la aplicación no tiene login.
+    # Si el puerto 8001 está ocupado, cambia solo el primer 8001.
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - ./data:/data        # base de datos, índice de tu música y audio temporal
+      # Los discos, para indexar tu música. Se montan todos y no solo su carpeta
+      # para arrancar sin el disco y verlo al conectarlo. Solo se pueden leer.
+      - "${TLM_DISKS_DIR:-/Volumes}:/host${TLM_DISKS_DIR:-/Volumes}:ro"
+    env_file:
+      - path: .env
+        required: false
+    # El contenedor solo puede escribir en /data y en /tmp
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # En Linux, si ./data pertenece a otro usuario, usa tu UID y tu GID
+    # (los muestran `id -u` e `id -g`):
+    # user: "1000:1000"
